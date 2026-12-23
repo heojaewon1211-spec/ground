@@ -156,14 +156,14 @@ show max_by(["ann", "bob", "ann"], a -> count(["ann", "bob", "ann"], b -> a == b
             f.write("let K = 4")
         path = os.path.join(self.tmp.name, "p.gnd")
         with open(path, "w", encoding="utf-8") as f:
-            f.write('use "lib.gnd"\nshow "안녕 {K} {args()}"\nshow run(["%s", "-c", "print(1)"]).out' % sys.executable.replace("\\", "\\\\"))
+            f.write('use "lib.gnd"\nshow "안녕 {K} {args()}"\nshow run(["%s", "-c", "print(1)"]).out.trim()' % sys.executable.replace("\\", "\\\\"))
         self.assertIn("# show ", ground("python", path).stdout)
         out = os.path.join(self.tmp.name, "out.py")
         self.assertEqual(ground("python", path, out).returncode, 0)
         go = lambda *a: subprocess.run([sys.executable, "-I", "-X", "utf8", out, *a], capture_output=True, text=True, encoding="utf-8", cwd=self.tmp.name)
         self.assertEqual(go("x").returncode, 2)  # permission is asked for here too
         r = go("--allow-run", "x")
-        self.assertEqual(r.stdout.replace("\r", ""), '안녕 4 ["x"]\n1\n\n' if "\n1\n\n" in r.stdout.replace("\r", "") else '안녕 4 ["x"]\n1\n', r.stderr)
+        self.assertEqual(r.stdout, '안녕 4 ["x"]\n1\n', r.stderr)
         with open(out, "w") as f:
             f.write("mine")
         self.assertEqual(ground("python", path, out).returncode, 2)
