@@ -22,6 +22,21 @@ class Language(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
 
+    def test_short_ways_give_the_same(self):
+        """What the compiler writes in a shorter form must do what the reference interpreter does."""
+        for body in ("match(s, '(\\d+)(z)?').groups[0] ?? \"no\"", "match(s, '(\\d+)(z)?').groups[1] ?? \"no\"", "match(s, '(\\d+)').groups[1] ?? \"no\"", "match(s, 'x \\d+').text.upper() ?? \"no\"",
+                     "trim(match(s, '(x )|y').groups[0]) ?? \"no\"", "match(s, 'x').groups[0] ?? \"no\"", "text(s)", "match_replace(s, '\\d', \"#\")", "if s matches 'x' then match(s, 'x').at else -1"):
+            for kind in (": text", ""):
+                for arg in ('"x 12"', '"-"', '""', '"yz 3z"') + (() if kind else ("3", "none", "[1]")):
+                    src = f"let s_ = {arg}\nfn f(s{kind}) effect\n  return [{body}, {body}]\nend f\nlet s = f(s_)\nshow s\n"
+                    got = fuzz.outcome(src, False)
+                    self.assertNotEqual(got[0], "static", got)
+                    self.assertEqual(got, fuzz.outcome(src, True), src)
+
+    def test_same_name_outside_a_function(self):
+        out = self.go("let n = 5\nlet rows = [1, 2]\nfn own(rows) effect\n  let n = len(rows)\n  return n\nend own\nfn outer() effect\n  return n\nend outer\nshow [own([7]), outer(), n, rows[1]]\n", verb=("run",))
+        self.assertIn("1\n5\n5\n2", out.stdout + out.stderr)
+
     def go(self, src, *args, verb="run"):
         path = os.path.join(self.tmp.name, "p.gnd")
         with open(path, "w", encoding="utf-8") as f:

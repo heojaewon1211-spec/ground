@@ -162,9 +162,14 @@ for i, (slug, title, what, when, parts) in enumerate(P):
     nav += [f"[다음: {short[i + 1]} →]({names[i + 1]})"] if i + 1 < len(P) else []
     FILES["grammar/" + names[i]] = "\n".join(o + ["---", "", " | ".join(nav), ""])
 
-rows = "\n".join(f"| {i} | [{p[1]}](grammar/{n}) | {p[2].split('. ')[0].rstrip('.')} |".replace("|>", "\\|>") for i, (p, n) in enumerate(zip(P, names), 1))
+CORE = ("let-var", "text", "show", "if", "for", "fn", "as", "shape", "list", "map", "pick", "failure", "guess")  # enough for most short programs
+
+
+def table(core):
+    return "\n".join(f"| {i} | [{p[1]}](grammar/{n}) | {p[2].split('. ')[0].rstrip('.')} |".replace("|>", "\\|>") for i, (p, n) in enumerate(zip(P, names), 1) if (p[0] in CORE) == core)
+
 with open(os.path.join(ROOT, "tests", "README.template.md"), encoding="utf-8") as f:
-    FILES["README.md"] = f.read().replace("@ROWS@", rows)
+    FILES["README.md"] = f.read().replace("@CORE@", table(True)).replace("@MORE@", table(False))
 
 stale = []
 for path, body in FILES.items():
