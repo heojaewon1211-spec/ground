@@ -38,7 +38,10 @@ jobs:
         with: {python-version: "3.13"}
       - run: pip install pyinstaller
       - run: python packaging/build.py ${{ matrix.name }}
-      - run: ./dist/${{ matrix.name }} examples/hello.gnd
+      - run: |
+          ./dist/${{ matrix.name }} examples/hello.gnd
+          ./dist/${{ matrix.name }} python examples/hello.gnd hello.py
+          python hello.py
         shell: bash
       - uses: actions/upload-artifact@v4
         with: {name: "${{ matrix.name }}", path: dist/ground-*}

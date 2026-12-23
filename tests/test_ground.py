@@ -124,6 +124,18 @@ show max_by(["ann", "bob", "ann"], a -> count(["ann", "bob", "ann"], b -> a == b
         for place in ("[{a: int, b: int} where a <= b]", "[{a: int, b: int} by a where a <= b]", "[{a: int, b: int} by a] where a <= b"):
             self.fails("let r = json_parse('[{\"a\": 3, \"b\": 2}]') as " + place, "breaks the rule `a <= b`")
 
+    def test_a_variable_may_have_any_name(self):
+        """The tree of a program is made of tuples such as ("call", ...), and nothing may take a name for one."""
+        for t in ("call", "set", "lit", "name", "list", "map", "lambda", "field", "index", "bin", "num"):
+            self.assertEqual(self.out(f"var {t} = {{{t}: 2}}\nshow {t}.{t}\n{t} = 3\nfn f({t})\n  example f(1) is 1\n  return {t}\nend f\nshow f({t}: {t})\nshow [{t} for {t} in [4]]"), "2\n3\n4\n", t)
+
+    def test_the_first_failure_stays_the_first(self):
+        """compiler.ahead looks up `ys[u]` before the loop, but not when something else fails earlier."""
+        src = "fn w(n: int, xs: [int], ys: [[int]], u: int)\n  example w(0, [], [], 0) is 0\n  var t = 0\n  for k in range(n)\n    t = t + %s\n  end for\n  return t\nend w\n"
+        self.fails(src % "xs[u + 1] * ys[u][k]" + "show w(2, [1], [[1, 2]], 7)", "p.gnd:5", "index 8 is outside the list of length 1")
+        self.fails(src % "ys[u][k] * xs[u + 1]" + "show w(2, [1], [[1, 2]], 7)", "p.gnd:5", "index 7 is outside the list of length 1")
+        self.assertEqual(self.out(src % "ys[u][k] * xs[k]" + "show w(0, [1], [[1, 2]], 7)\nshow w(2, [3, 4], [[1, 2]], 0)"), "0\n11\n")
+
     def test_as_python(self):
         with open(os.path.join(self.tmp.name, "lib.gnd"), "w") as f:
             f.write("let K = 4")

@@ -778,6 +778,8 @@ class Parser:
         if last and self.take(last):  # `[{name: text by name}]` for `[{name: text} by name]`
             self.key = self.name("after `by`")
             self.skip_nl()
+        if closer == "}" and self.at("for"):
+            raise Problem("syntax", "`{... for ...}` does not exist", self.t[self.p][2], "for different values write `unique(list)`, for a map `key_by(list, x -> key)`, `count_by` or `group_by`")
         self.need(closer, "to close the list")
         return out
 

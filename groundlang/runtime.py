@@ -36,6 +36,8 @@ def render(v, limit):
 
 
 def equal(a, b):
+    if a.__class__ is b.__class__:
+        return a == b
     ka, kb = kind(a), kind(b)
     if ka != kb and "none" not in (ka, kb):
         raise bug(f"comparing {ka} with {kb} is always false", "convert one side: `number(x)` or `text(x)`")
@@ -78,6 +80,8 @@ def rest(a, b):
 
 
 def inside(a, b):
+    if a.__class__ is str and b.__class__ in SIZED:
+        return a in b
     kb = kind(b)
     if kb == "map" and kind(a) in ("list", "map"):
         raise bug(f"a map key cannot be a {kind(a)}")
@@ -86,6 +90,9 @@ def inside(a, b):
     if kb == "text" and kind(a) == "text":
         return a in b
     raise bug(f"cannot look for {kind(a)} in {kb}")
+
+
+SIZED = (str, list, dict)
 
 
 def match(a, b):
@@ -110,7 +117,7 @@ def index(c, i):
             raise bug(f"a map key cannot be a {kind(i)}")
         if i in c:
             return c[i]
-        raise Failure(f"the map has no key {text(i)!r}; it has: {', '.join(map(str, list(c)[:12])) or 'nothing'}", near(str(i), c) or "handle the missing case: `m.key ?? default`")
+        raise Failure(lambda: f"the map has no key {text(i)!r}; it has: {', '.join(map(str, list(c)[:12])) or 'nothing'}", lambda: near(str(i), c) or "handle the missing case: `m.key ?? default`")
     if k in ("list", "text"):
         if kind(i) != "number" or i != int(i):
             raise bug(f"a {k} is indexed by a whole number, got {kind(i)}")
@@ -312,6 +319,9 @@ class Pattern:
             self.last, self.result = s, (B.PATTERNS.get(self.source) or B.rx(self.source)).search(s)
         return self.result
 
+    def sub(self, new, s):
+        return (B.PATTERNS.get(self.source) or B.rx(self.source)).sub(new, s)
+
 
 def recall(raw, words):
     """A pure function that calls itself more than once is asked the same things again and again, so remember its
@@ -374,7 +384,7 @@ RUNTIME = {"_call": call, "_fallback": fallback, "_attempt": attempt, "_settle":
            "_range": counting, "_show": show, "_failed": failed, "_not_list": not_list, "_truth": truth, "_text": text, "_bool": boolean,
            "_eq": equal, "_less": less, "_arith": arith, "_in": inside, "_match": match, "_index": index, "_check": check, "_as": B.read_as, "_promise": keep_promise,
            "_too_long": too_long, "_rounds": turns, "_D": DEFAULT, "_NUM": NUM, "_ADD": (int, float, str, list), "_ORDER": (int, float, str), "_div": div, "_floor": floor, "_rest": rest,
-           "_count": count, "_found": found, "_groups": groups, "_group": group, "_sort": B.sort, "_sum": B.add_up, "_ranked": B.ranked, "_zero": zero, "_json": B.from_json, "_risky": {}, "_recall": recall, "_table": B.table, "_SIZED": (str, list, dict)}
+           "_count": count, "_found": found, "_groups": groups, "_group": group, "_sort": B.sort, "_sum": B.add_up, "_ranked": B.ranked, "_zero": zero, "_json": B.from_json, "_risky": {}, "_recall": recall, "_table": B.table, "_SIZED": SIZED}
 
 
 def give_rule(rule, direct, fields):

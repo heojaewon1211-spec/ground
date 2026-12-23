@@ -38,7 +38,9 @@ def show(unit):
     compiled = Compiler(unit)
     compiled.load()
     last = None
-    for code, (u, line) in zip(compiled.code, compiled.lines):
+    for n, (code, (u, line)) in enumerate(zip(compiled.code, compiled.lines)):
+        if code.strip() == "pass" and compiled.code[n + 1:][:1] and compiled.code[n + 1].startswith(code.replace("pass", "for ")):
+            continue  # a place that the compiler kept free
         if (u, line) != last and line and line <= len(u.lines):
             print(f"{' ' * (len(code) - len(code.lstrip()))}# {u.lines[line - 1].strip()}")
         last = u, line

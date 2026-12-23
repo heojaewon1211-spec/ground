@@ -124,7 +124,7 @@ class Gen:
         return HEAD + body + '\nshow "end"\n'
 
 
-def outcome(src, reference):
+def outcome(src, reference, words=False):
     UNITS.clear()
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -136,7 +136,7 @@ def outcome(src, reference):
     first = err.getvalue().split("\n")[0].split(": ")
     if first[1:2] == ["depth"]:  # a list that contains itself: both stop, but how much is printed before may differ
         return code, "", first[:2]
-    return code, out.getvalue(), first[:2]  # the wording may differ, the place and the sort of error may not
+    return code, out.getvalue(), first if words else first[:2]  # the wording may differ, the place and the sort of error may not
 
 
 class Knowing(Gen):
@@ -156,6 +156,69 @@ class Knowing(Gen):
             sp, x = "  " * pad, self.r.choice(names)
             out += "\n" + self.r.choice([f"{sp}push({x}, {self.expr(names, 2)})", f"{sp}{x}[0] = {self.expr(names, 2)}", f"{sp}{x}.a = {self.expr(names, 2)}", f"{sp}show {x}[0]", f"{sp}show {x}"])
         return out
+
+
+class Loops:
+    """Whole numbers, lists of lists and loops: what compiler.once, compiler.ahead and the shifts rewrite.
+    Indexes run past the end now and then, and the failure must be the same one, at the same place."""
+
+    def __init__(self, seed):
+        self.r = random.Random(seed)
+
+    def number(self, names, depth=0):
+        r = self.r
+        if depth > 2 or r.random() < 0.3:
+            return r.choice([*names, *names, str(r.randint(-3, 9))])
+        a, b = self.number(names, depth + 1), self.number(names, depth + 1)
+        return r.choice([f"({a} + {b})", f"({a} - {b})", f"({a} * {b})", f"({a}) % {r.choice([1, 2, 3, 4, 8, 10])}", f"(({a}) // {r.choice([1, 2, 3, 4, 16])})",
+                         f"xs[({a}) % 5]", f"xs[{r.choice(names)} + {r.randint(1, 2)}]", f"ys[{r.choice(names)}][{r.choice(names)}]", f"ys[{r.choice(names)}][{r.choice(names)} + 1]"])
+
+    def test(self, names):
+        a, b = self.number(names, 1), self.number(names, 1)
+        one = f"{a} {self.r.choice(['<', '>', '==', '!=', '<='])} {b}"
+        return self.r.choice([one, one, f"({a}) % 2 == 0", f"({a}) % 4 != 0", f"{one} and {b} > 0", f"{one} or {a} == 0", f"not ({one})"])
+
+    def block(self, names, pad, depth):
+        r, out = self.r, []
+        for _ in range(r.randint(1, 3)):
+            i, k = r.choice(names), r.randint(0, 2)
+            what = r.randint(0, 9 if depth < 3 else 4)
+            if what == 0:
+                out += [f"t = t + {self.number(names)}"]
+            elif what == 1:
+                out += [f"t = t + ys[{r.choice(names)}][{r.choice(names)}] * ys[{r.choice(names)}][{r.choice(names)}]"]
+            elif what == 2:
+                out += [f"xs[{i} + {k}] = {self.number(names)}"]
+            elif what == 3:
+                out += [f"if xs[{i}] {r.choice('<>')} xs[{i} + 1]", f"  let keep{depth}{len(out)} = xs[{i}]", f"  xs[{i}] = xs[{i} + 1]", f"  xs[{i} + 1] = keep{depth}{len(out)}", "end if"]
+            elif what == 4:
+                out += [f"if {self.test(names)}", *["  " + x for x in (f"t = xs[{i} + 1] + xs[{i} + 1]", f"u = u + 1", f"xs[{i} + 1] = t")[r.randint(0, 2):]], *r.choice([["else", f"  t = {self.number(names)}"], []]), "end if"]
+            elif what == 5:
+                out += [f"while {self.test([*names, 'u'])} upto 4", "  u = u + 1", *self.block([*names, "u"], "  ", depth + 1), "end while"]
+            elif what == 6:
+                out += [r.choice([f"if xs[u + 1] > {self.number(names)}", f"if t {r.choice('<>')} u or xs[u + 1] > 0", f"if t < 5 and u + 1 < len(xs) and xs[u + 1] > 0"]), *["  " + x for x in r.sample(["u = u + 1", "t = xs[u + 1]", "xs[u + 1] = t", "t = t + xs[u + 1]"], 3)], "end if"]
+            elif what == 7:
+                new, one = "ijkmn"[depth], lambda: r.choice([f"xs[{r.choice(names)}]", f"xs[{new}]", f"ys[{r.choice(names)}][{new}]", f"ys[{new}][{r.choice(names)}]", f"ys[u][{new}]", f"xs[{r.choice('tu')} + 1]"])
+                out += [f"for {new} in range({r.choice('nu')})", f"  {r.choice('ttu')} = {r.choice('tu')} + {one()} * {one()}", "end for"]
+            else:
+                new = "ijkmn"[depth]
+                out += [f"for {new} in range({r.choice(['n', 'n', '3', 'u'])})", *self.block([*names, new], "  ", depth + 1), f"end for"]
+        return [pad + x for x in out]
+
+    def program(self):
+        size, r = self.r.randint(0, 5), self.r
+        body = "\n".join(self.block(["n", "u"], "  ", 0))
+        rows = [[r.randint(-9, 9) for _ in range(size + (r.random() < 0.1))] for _ in range(size)]
+        return f"""fn work(n: int, start: [int], ys: [[int]])
+  example work(0, [], []) is work(0, [], [])
+  var xs = map(start, x -> x)
+  var t = 0
+  var u = 0
+{body}
+  return [t, u, xs]
+end work
+show work({size}, {[r.randint(-9, 9) for _ in range(size + r.randint(0, 3))]}, {rows})
+"""
 
 
 def true_of(v, t):
@@ -258,7 +321,7 @@ def main(count=2000, seed=0, make=Gen):
     seen = {"static": 0, 0: 0, 1: 0}
     for i in range(seed, seed + count):
         src = make(i).program()
-        a, b = outcome(src, False), outcome(src, True)
+        a, b = outcome(src, False, make is Loops), outcome(src, True, make is Loops)
         seen[a[0]] += 1
         if a != b:
             print(f"seed {i} differs\n{src}\ncompiled:  {a}\nreference: {b}")
@@ -269,4 +332,4 @@ def main(count=2000, seed=0, make=Gen):
 
 if __name__ == "__main__":
     numbers = list(map(int, sys.argv[1:]))
-    sys.exit(main(*numbers) or main(*(numbers + [2000, 0][len(numbers):]), Knowing) or facts(*numbers) or speed(*numbers) or leaks(*numbers))
+    sys.exit(main(*numbers) or main(*(numbers + [2000, 0][len(numbers):]), Knowing) or main(*(numbers + [2000, 0][len(numbers):]), Loops) or facts(*numbers) or speed(*numbers) or leaks(*numbers))
