@@ -434,6 +434,7 @@ class Language(unittest.TestCase):
             'let m = {}\nfor w in split("a b a")\n  m[w] = (m[w] ?? 0) + 1\nend for\nshow m\nlet k = "z"\nshow m[k]': "no key 'z'",
             "let xs = []\nlet ys = xs\npush(ys, \"a\")\nshow xs[0] + 1": "cannot compute text + number",
             'fn put(xs)\n  example put([1]) is 2\n  push(xs, "b")\n  return len(xs)\nend put\nlet xs = [1]\nshow put(xs)\nshow xs[1] * 2': "cannot compute text * number",
+            'fn add(xs) effect\n  push(xs, "b")\n  return len(xs)\nend add\nlet xs = [1]\nshow add(xs)\nshow xs[1] * 2': "cannot compute text * number",
             "fn f(a, b)\n  example f(1, 1) is 2\n  return a + b\nend f\nlet g = f\nshow f(1, 2)\nshow g(1, 2)\nshow g(1, \"a\")": "cannot compute number + text",
             'shape R = {a: int, ok: bool} where ok\nshow json_parse(\'[{"a": 1, "ok": true}, {"a": 1, "ok": false}]\') as [R]': "breaks the rule",
             'show json_parse(\'[{"a": 1, "a": 2}]\') as [{a: int}]': "there twice",
@@ -451,6 +452,16 @@ class Language(unittest.TestCase):
         self.assertEqual(self.out("""show json_parse('{"a": 5, "b": 2}') as {a: int, b: int} where a < b ?? "no\""""), "no\n")
         self.fails("""show json_parse('[{"n": 3, "m": 2}]') as [{n: int, m: int} where n < m by n]""", "breaks the rule `n < m` of")
         self.fails("shape A = [int] where 1 < 2", "`where` compares the parts of a map")
+
+    def test_sum_and_count_by_a_function_and_maps_with_any_keys(self):
+        self.assertEqual(self.out('let xs = [{n: 1}, {n: 5}]\nshow sum(xs, x -> x.n)\nshow count(xs, x -> x.n > 2)\nlet count = 3\nshow count'), "6\n1\n3\n")
+        share = """let s = json_parse('{"a": %s, "b": "20"}') as {*: number 0..100}\nshow sum(values(s))"""
+        self.assertEqual(self.out(share % 5), "25\n")
+        self.fails(share % 500, "`a` must be number 0..100, got 500")
+        self.fails("fn f(m: {*: int})\n  example f({a: 1}) is 1\n  return m.a\nend f\nshow f(json_parse('{\"a\": 1.5}'))", "`a` must be int")
+        self.fails('show sum(["a"])', "sum: every value must be a number, got text")
+        self.fails('show sum([1], x -> "a")', "sum: every value must be a number, got text")
+        self.fails("show {a: 1} as {*: int 0..", "to close the kind of a map")
 
     def test_lists_made_from_lists(self):
         self.assertEqual(self.out('let m = {a: [3, 1]}\nlet k = "a"\nshow map(filter(map(m[k], x -> x + 1), x -> x > 2), x -> [x, x])\nshow sum(map(m[k], x -> len(map(m[k], y -> y))))'), "[4, 4]\n4\n")

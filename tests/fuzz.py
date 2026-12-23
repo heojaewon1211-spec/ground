@@ -45,7 +45,7 @@ let table = {a: 1, b: "two", c: [1, 2, 3], d: none}
 WORD = "'[a-z]+'"
 
 
-KINDS = ["[Thing by a]", "int", "number 0..3", "text", "[text]", "[int]", "Thing", "Thing?", '"two" | "a"', "bool", "[number?]", "any"]
+KINDS = ["[Thing by a]", "{*: number 0..2}", "{*: any}", "int", "number 0..3", "text", "[text]", "[int]", "Thing", "Thing?", '"two" | "a"', "bool", "[number?]", "any"]
 
 
 class Gen:
@@ -75,7 +75,7 @@ class Gen:
             lambda: f"(if hide({e()} == {e()}) then {e()} else {e()})", lambda: f"(hide({e()}) and {e()})", lambda: f"(not hide({e()}))",
             lambda: f"map(hide({e()}), {p} -> {inner()})", lambda: f"filter([1, 2, 3], {p} -> {inner()})", lambda: f"any([1, 2], {p} -> hide({inner()}))",
             lambda: f"hide({p} -> {inner()})({e()})", lambda: f"sort([3, 1, 2], {p} -> {inner()})", lambda: f"table.{r.choice('abcdz')}", lambda: f"(table.{r.choice('abcz')} ?? {e()})",
-            lambda: f"hide({e()})[{e()}]", lambda: f"hide({e()})[{r.randint(0, 2)}:]", lambda: f"len(hide({e()}))", lambda: f"(hide({e()}) as {r.choice(KINDS)})", lambda: f"(hide({e()}) as {r.choice(KINDS)})", lambda: f"{r.choice(['only', 'max_by', 'min_by', 'key_by', 'group_by', 'count_by'])}(hide({e()}), {p} -> {inner()})".replace("only(", "max_by("), lambda: f"only(hide({e()}))", lambda: f"{r.choice(['all', 'any'])}(hide([{e()}, {e()} == {e()}]))", lambda: f"kept({e()})", lambda: f"kept(hide({r.randint(-7, 7)}))", lambda: f"add({e()})", lambda: f"add({e()}, b: {e()})", lambda: f"both(hide({e()}), hide({e()}))",
+            lambda: f"hide({e()})[{e()}]", lambda: f"hide({e()})[{r.randint(0, 2)}:]", lambda: f"len(hide({e()}))", lambda: f"(hide({e()}) as {r.choice(KINDS)})", lambda: f"(hide({e()}) as {r.choice(KINDS)})", lambda: f"{r.choice(['only', 'max_by', 'min_by', 'key_by', 'group_by', 'count_by', 'sum', 'count'])}(hide({e()}), {p} -> {inner()})".replace("only(", "max_by("), lambda: f"only(hide({e()}))", lambda: f"{r.choice(['all', 'any'])}(hide([{e()}, {e()} == {e()}]))", lambda: f"kept({e()})", lambda: f"kept(hide({r.randint(-7, 7)}))", lambda: f"add({e()})", lambda: f"add({e()}, b: {e()})", lambda: f"both(hide({e()}), hide({e()}))",
             lambda: f"down(hide({r.randint(0, 5)}))", lambda: f"({e()} in hide({e()}))", lambda: f"[{e()}, {e()}]", lambda: f"{{k: {e()}, j: {e()}}}.k", lambda: f"text({e()})", lambda: f"number({e()})", lambda: f"(hide({e()}) matches '[a-z]\\d')",
             lambda: f"push(hide({e()}), {e()})", lambda: f"unique([{e()}, {e()}])",
             lambda: f"find(hide({e()}), hide({e()}))", lambda: f"match(hide({e()}), hide({r.choice([WORD, e()])})).text", lambda: f"{r.choice(['min', 'max'])}({e()}, {e()})", lambda: f"max(hide({e()}))",

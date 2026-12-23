@@ -9,6 +9,8 @@
 - **자료의 모양 `shape`와 `as`:** `read_csv("hours.csv") as [Row]`처럼 읽으면서 확인합니다. 틀리면 몇 번째 자료의 어느 칸인지 말하고 멈춥니다. 칸 이름을 잘못 쓰면 실행 전에 찾습니다.
 - **칸 사이의 규칙 `where`:** `shape Trip = {start: date, end: date} where start <= end`. Rattle의 약속을 자료에도 붙인 것입니다. `as {...} where ...`처럼 바로 써도 됩니다.
 - **중복 금지 `by`:** `as [Row by item]`은 같은 `item`이 두 번 나오면 멈춥니다.
+- **더 짧게:** `sum(rows, r -> r.hours)`, `count(rows, r -> r.hours > 8)`
+- **이름이 제각각인 map:** `{*: number 0..100}`은 모든 값이 0~100인지 봅니다.
 - 종류 추가: `int`, `date`, `time`, `"a" | "b"`, `{name: text}`
 - 답이 하나가 아니면 실패하는 `only`, `max_by`, `min_by`, `key_by`. 묶고 세는 `group_by`, `count_by`
 - `read_csv`, `read_json`, `csv_parse`, `csv_text`, 날짜 함수 `today`, `add_days`, `days_between`, `weekday`

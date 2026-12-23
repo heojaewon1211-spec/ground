@@ -95,7 +95,7 @@ page('map','맵: `{ }`','이름을 붙여 값을 담습니다.','설정이나 �
 page('pick','하나만 고르기: `only`, `max_by`, `key_by`','답이 하나로 정해지지 않으면 아무거나 고르지 않고 실패합니다.','같은 이름이 두 줄 있거나 1등이 둘일 때 조용히 하나를 고르는 실수를 막습니다.',
 ('기본 사용','let votes = {민수: 3, 지우: 5}\nshow max_by(keys(votes), n -> votes[n])\nshow only(filter([3, 8, 40], p -> p > 10))','run'),
 ('같은 것이 둘이면 멈춥니다.','let rows = [{item: "컵", price: 8}, {item: "컵", price: 11}]\nshow key_by(rows, r -> r.item).컵.price','run'),
-('묶기와 세기','let words = ["가지", "감", "나비"]\nshow group_by(words, w -> w[0])\nshow count_by(words, w -> len(w))','run'))
+('묶기와 세기','let words = ["가지", "감", "나비"]\nshow sum(words, w -> len(w))\nshow count(words, w -> len(w) == 2)\nshow group_by(words, w -> w[0])\nshow count_by(words, w -> len(w))','run'))
 page('date','날짜: `today`, `add_days`, `days_between`','날짜는 `2026-12-31`처럼 적은 글자입니다.','없는 날짜(2월 30일)는 실패합니다.',
 ('기본 사용','show add_days("2024-02-28", 2)\nshow days_between("2026-12-25", "2027-01-01")\nshow weekday("2026-12-25")','run'),
 ('없는 날짜','show add_days("2026-02-30", 1)','run'))

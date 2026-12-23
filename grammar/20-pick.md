@@ -41,6 +41,8 @@ a.gnd:2: failure: key_by: two items have the key "컵": {"item": "컵", "price":
 
 ```
 let words = ["가지", "감", "나비"]
+show sum(words, w -> len(w))
+show count(words, w -> len(w) == 2)
 show group_by(words, w -> w[0])
 show count_by(words, w -> len(w))
 ```
@@ -48,6 +50,8 @@ show count_by(words, w -> len(w))
 출력
 
 ```
+5
+2
 {"가": ["가지"], "감": ["감"], "나": ["나비"]}
 {"2": 2, "1": 1}
 ```

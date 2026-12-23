@@ -156,7 +156,7 @@ AI에게 작은 프로그램을 쓰게 한 뒤 망가진 자료를 넣어 봤습
 |---|---|
 | 글자 | `len` `text` `trim` `lower` `upper` `lines` `split` `join` `replace` `find` `starts` `ends` `repeat` `slice` |
 | 패턴 | `match` `match_all` `match_replace` `escape` `glob_match` |
-| 숫자 | `number` `abs` `round` `range` `sum` `min` `max` |
+| 숫자 | `number` `abs` `round` `range` `sum` `count` `min` `max` |
 | 목록 | `push` `map` `filter` `any` `all` `sort` `unique` `reverse` |
 | 하나 고르기 | `only` `max_by` `min_by` `key_by` |
 | 맵 | `keys` `values` `has` `group_by` `count_by` |
