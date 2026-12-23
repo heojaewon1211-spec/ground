@@ -471,12 +471,7 @@ class Parser:
             self.need("=", f"after `shape {name}`", f"write `shape {name} = {{name: text, age: int 0..}}`")
             shape = self.shapes[name] = self.kind()
             if self.t[self.p][:2] == ("name", "where"):
-                at = self.next()[2]
-                if shape.fields is None:
-                    raise Problem("syntax", "`where` compares the parts of a map", at, "write `shape Trip = {start: date, end: date} where start <= end`")
-                shape.rules.append([at, self.expr(), None, ""])
-                if shape not in self.ruled:
-                    self.ruled.append(shape)
+                raise Problem("syntax", "`where` compares the parts of a map", line, "write `shape Trip = {start: date, end: date} where start <= end`")
             self.eol()
             return ("skip", line)
         if self.take("ensures"):
@@ -528,6 +523,8 @@ class Parser:
             outer, self.rules = self.rules, []
             out = Kind("map", fields=dict(self.items("}", self.part)))
             out.rules, self.rules = self.rules, outer
+            if self.t[self.p][:2] == ("name", "where"):
+                out.rules.append(self.rule(out.fields))
             if out.rules:
                 self.ruled.append(out)
         elif k in ("str", "raw"):
@@ -572,8 +569,19 @@ class Parser:
         kind = self.kind()
         kind.optional = kind.optional or bool(optional)
         if self.t[self.p][:2] == ("name", "where"):
-            self.rules.append([self.next()[2], self.expr(), None, ""])
+            self.rules.append(self.rule({v}))
         return v, kind
+
+    def rule(self, parts):
+        """The condition after `where`. In it, a part may have the name of a keyword, such as `return`."""
+        line = self.next()[2]
+        for i in range(self.p, len(self.t)):
+            k, v = self.t[i][:2]
+            if k == "nl":
+                break
+            if k == "kw" and v in parts and v not in ("and", "or", "not", "in", "matches", "if", "then", "else", "true", "false", "none"):
+                self.t[i] = ("name", *self.t[i][1:])
+        return [line, self.binary(0), None, ""]
 
     def as_kind(self, e):
         while self.at("as"):

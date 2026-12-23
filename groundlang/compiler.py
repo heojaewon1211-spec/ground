@@ -686,7 +686,7 @@ class Compiler:
             keys = f"[{inner} for v_{p} in {t}]"
             loop = {"group_by": f"_group({t}, {keys})", "sort": f"_sort({t}, lambda v_{p}: {inner})", "max_by": f"_ranked('max_by', max, {t}, {keys})", "min_by": f"_ranked('min_by', min, {t}, {keys})", "count_by": f"_count([{inner} for v_{p} in {t}])", "map": f"[{inner} for v_{p} in {t}]", "filter": f"[v_{p} for v_{p} in {t} if {inner}]"}.get(name, f"{name}({inner} for v_{p} in {t})")
             if listed:
-                once = loop.replace(f" in {t}", f" in {source}") if name in ("map", "filter", "any", "all", "count_by") else None
+                once = loop.replace(f" in {t}", f" in {source}") if name in ("map", "filter", "any", "all", "count_by") and ":=" not in source else None  # Python forbids `:=` there
                 return once or f"({loop} if ({t} := {source}) is not None else None)"
             return f"({loop} if ({t} := {source}).__class__ is list else _not_list({name!r}, {t}))"
         return f"b_{name}({', '.join(self.expr(a) for a in args)})"

@@ -79,7 +79,7 @@ let percent = args()[0] as number 0..100            # outside the limits the pro
 
 - State the kind of everything you read, in place or with a `shape` when it is long or used twice, with the real limits of each number at both ends: an age is `int 0..130`, a price `number 0.01..`. `x as KIND` converts and checks, `let x: KIND = ...` only checks.
 - Check a unit or a fixed form instead of dropping it: `match(line, '^(\S+) kg$').groups[0] as number 0..`.
-- State what must hold between the parts of one item with `where`: `shape Trip = {start: date, end: date} where start <= end`. It sees the parts and the pure built-ins.
+- State what must hold between the parts of one item with `where`, in place or in a shape: `read_json("trip.json") as {start: date, end: date} where start <= end`. It sees the parts and the pure built-ins.
 - `require` what must hold between items: parts that make up a whole (`sum(...) == 100`). When there is one row per something, say so: `[Row by item]`.
 - Do not use `??` to replace bad data with a normal value. Let it stop, or show what was skipped.
 

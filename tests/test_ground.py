@@ -444,6 +444,17 @@ class Language(unittest.TestCase):
             self.assertEqual(a, b, src)
             self.assertIn(needle, a[2], src)
 
+    def test_where_in_place(self):
+        trip = """let t = json_parse('{"a": "%s", "return": "2026-05-08"}') as {a: date, return: date} where a <= return\nshow days_between(t.a, t.return)"""
+        self.assertEqual(self.out(trip % "2026-05-01"), "7\n")
+        self.fails(trip % "2026-05-09", "breaks the rule `a <= return`")
+        self.assertEqual(self.out("""show json_parse('{"a": 5, "b": 2}') as {a: int, b: int} where a < b ?? "no\""""), "no\n")
+        self.fails("""show json_parse('[{"n": 3, "m": 2}]') as [{n: int, m: int} where n < m by n]""", "breaks the rule `n < m` of")
+        self.fails("shape A = [int] where 1 < 2", "`where` compares the parts of a map")
+
+    def test_lists_made_from_lists(self):
+        self.assertEqual(self.out('let m = {a: [3, 1]}\nlet k = "a"\nshow map(filter(map(m[k], x -> x + 1), x -> x > 2), x -> [x, x])\nshow sum(map(m[k], x -> len(map(m[k], y -> y))))'), "[4, 4]\n4\n")
+
     def test_by_may_be_a_name(self):
         self.assertEqual(self.out('let by = [1]\nfor x in by\n  show "{by} {x}"\nend for\nlet p = settle (guess 3 because "x") by "conf"\nshow p'), "[1] 1\n3\n")
 

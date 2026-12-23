@@ -4,13 +4,17 @@
 
 [둘째 비교 시험](study)에서 남은 약점(중복된 줄, 섞인 단위, 적지 않은 범위)을 겨냥했습니다.
 
+- **빨라졌습니다.** 프로그램 17개 중 6개는 Python보다 10% 넘게 빠르고 나머지는 비슷합니다([표](README.md#속도)). 프로그램 전체를 보고 값의 종류를 알아내 필요 없는 확인을 뺍니다. 한 번 번역한 프로그램은 `~/.cache/ground`에 두고 다시 씁니다(`GROUND_CACHE=off`로 끔).
+- 설치 없이 바로 쓰는 `bin/ground`
 - **자료의 모양 `shape`와 `as`:** `read_csv("hours.csv") as [Row]`처럼 읽으면서 확인합니다. 틀리면 몇 번째 자료의 어느 칸인지 말하고 멈춥니다. 칸 이름을 잘못 쓰면 실행 전에 찾습니다.
-- **칸 사이의 규칙 `where`:** `shape Trip = {start: date, end: date} where start <= end`. Rattle의 약속을 자료에도 붙인 것입니다.
+- **칸 사이의 규칙 `where`:** `shape Trip = {start: date, end: date} where start <= end`. Rattle의 약속을 자료에도 붙인 것입니다. `as {...} where ...`처럼 바로 써도 됩니다.
 - **중복 금지 `by`:** `as [Row by item]`은 같은 `item`이 두 번 나오면 멈춥니다.
 - 종류 추가: `int`, `date`, `time`, `"a" | "b"`, `{name: text}`
 - 답이 하나가 아니면 실패하는 `only`, `max_by`, `min_by`, `key_by`. 묶고 세는 `group_by`, `count_by`
 - `read_csv`, `read_json`, `csv_parse`, `csv_text`, 날짜 함수 `today`, `add_days`, `days_between`, `weekday`
 - 인터넷 `fetch`와 권한 `--allow-net`
+- `csv_parse`와 `read_csv`는 제목 줄만 있고 자료가 없으면 실패합니다. 비어도 괜찮으면 `?? []`를 붙입니다.
+- `by`를 변수 이름으로 쓸 수 있습니다.
 - `json_parse`는 같은 키가 두 번 있으면 실패합니다. `number("1_0")`은 이제 숫자가 아닙니다.
 - `seconds("09:30")`은 자정부터의 초를 줍니다.
 - 줄 맨 앞이 아니면 `end`, `use`, `example`, `ensures`를 이름으로 쓸 수 있습니다. `all(목록)`, `any(목록)`도 됩니다.

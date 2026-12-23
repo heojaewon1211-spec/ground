@@ -91,7 +91,7 @@ class Unit:
             if depth < 0 or c == "," and not depth:
                 said = said[:i]
                 break
-        rule[3] = said.strip()
+        rule[3] = said.split(" by ")[0].split(" ?? ")[0].strip()
 
     def name_shapes(self, named):
         for spec, line in named:
