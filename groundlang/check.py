@@ -156,13 +156,15 @@ def infer(e, names, unit):
     if k in ("ifx", "fallback"):
         a, b = infer(e[-2], names, unit), infer(e[-1], names, unit)
         return a if a == b else None
+    if k == "check":
+        return e[3].known()
     if k in ("guess", "settle"):
         return infer(e[2], names, unit)
     if k == "call":
         name, _ = target(e, unit)
         f = name and function(name, unit)
         if isinstance(f, Function):
-            return f.gives[0] if f.gives and not f.gives[1] and f.gives[0] != "any" else None
+            return f.gives.known() if f.gives else None
         return B.RESULT.get(name)
     return None
 
@@ -207,6 +209,18 @@ def apart(node, mine):
     return tuple(apart(x, mine) for x in node)
 
 
+def returns(body):
+    for s in body:
+        if s[0] == "return":
+            yield s
+        elif s[0] == "if":
+            for _, b in s[2]:
+                yield from returns(b)
+            yield from returns(s[3])
+        elif s[0] in ("for", "while"):
+            yield from returns(s[4])
+
+
 def separate(body):
     """Apply `apart` to a file: names of its top level hold everywhere, names of a function only inside it."""
     names = set(B.PURE) | set(B.EFFECT)
@@ -246,9 +260,9 @@ class Checker:
                 if default:
                     self.expr(default)
                     got = infer(default, self.kinds, self.u)
-                    if spec and got and got != spec[0] and spec[0] != "any" and not (got == "none" and spec[1]):
+                    if spec and got and got != spec.base and spec.base != "any" and not (got == "none" and spec.optional):
                         self.u.note(f.line, "kind", f"the default of `{p}` is {got}, not {B.kind_text(spec)}")
-                self.declare(p, False, f.line, spec[0] if spec and not spec[1] and spec[0] != "any" else None)
+                self.declare(p, False, f.line, spec.known() if spec else None)
             for line, call, want in f.examples:
                 if f.effect:
                     self.u.note(line, "example", f"`{f.name}` is an `effect` function, and examples are only for pure ones", "move the logic to a pure function and give that one the example")
@@ -257,6 +271,8 @@ class Checker:
                 if want:
                     self.expr(want)
                 self.scopes = saved
+            if "result" in f.params and any(len(r) > 3 for r in returns(f.body)):
+                self.u.note(f.line, "shadow", "in `ensures`, `result` means what the function gives back", "give the parameter another name")
             self.block(f.body)
             self.scopes = self.scopes[:1]
         self.fn = None
@@ -323,6 +339,14 @@ class Checker:
             if not self.fn:
                 self.u.note(line, "return", "`return` outside a function", "use `exit(0)`")
             self.expr(s[2])
+            if len(s) > 3:
+                saved = self.kinds
+                self.scopes.append({"result": False})
+                self.kinds = {**saved, "result": infer(s[2], saved, self.u)}
+                for _, promise in s[3]:
+                    self.condition(promise, "an `ensures` promise")
+                self.kinds = saved
+                self.scopes.pop()
         elif k in ("break", "continue"):
             if not self.loops:
                 self.u.note(line, k, f"`{k}` outside a loop")
@@ -394,6 +418,13 @@ class Checker:
                 elif name == "find" and any(a[0] == "lit" and isinstance(a[2], str) and B.re.search(REGEX, a[2]) for a in args):
                     self.u.note(line, "pattern", "`find` looks for plain text, but this is a regular expression", "write `match(text, '...')`, which gives {text, groups, at}; for the position alone add `.at`")
                 self.argument_kinds(f, name, args, line)
+        elif k == "check":
+            self.expr(e[2])
+            got = infer(e[2], self.kinds, self.u)
+            if got and e[3].base not in ("any", got) and not (got == "none" and e[3].optional):
+                self.u.note(line, "kind", f"`{e[4]}` must be {B.kind_text(e[3])}, got {got}")
+        elif k == "field" and e[3] == "code" and e[2][0] == "call" and target(e[2], self.u)[0] == "run":
+            self.u.note(line, "undefined", "`run` gives {out, err} and fails by itself when the program does", "leave the check out, or use `run_status(...)`, which gives {code, out, err}")
         elif k == "bin":
             self.expr(e[3])
             self.expr(e[4])
@@ -437,7 +468,7 @@ class Checker:
                 continue
             if isinstance(f, Function):
                 spec = f.specs[i][1]
-                if spec and spec[0] not in ("any", got) and not (got == "none" and spec[1]):
+                if spec and spec.base not in ("any", got) and not (got == "none" and spec.optional):
                     self.u.note(line, "kind", f"`{name}`: `{f.params[i]}` must be {B.kind_text(spec)}, got {got}")
             else:
                 c = f.spec[i]

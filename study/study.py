@@ -77,7 +77,7 @@ def ask(model, prompt):
     return None, 0, 0
 
 
-def run(arm, code, files):
+def run(arm, code, files, env=None):
     with tempfile.TemporaryDirectory() as d:
         for name, body in {**files, "prog": code}.items():
             if body is not None:
@@ -86,7 +86,7 @@ def run(arm, code, files):
         cmd = [sys.executable, "-m", "groundlang", "run", "--allow-all", "prog"] if arm == "ground" else [sys.executable, "prog"]
         start = time.perf_counter()
         try:
-            p = subprocess.run(cmd, cwd=d, capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL, env={**os.environ, "PYTHONPATH": ROOT})
+            p = subprocess.run(cmd, cwd=d, capture_output=True, text=True, timeout=20, stdin=subprocess.DEVNULL, env=env or {**os.environ, "PYTHONPATH": ROOT})
         except subprocess.TimeoutExpired:
             return 124, "", "timed out", 20
         return p.returncode, p.stdout.strip(), p.stderr.strip()[-1500:], time.perf_counter() - start

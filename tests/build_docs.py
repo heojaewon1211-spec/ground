@@ -53,6 +53,14 @@ page('fn','함수: `fn`, `example`, `return`','함수를 만듭니다. `end 함�
 ('종류가 틀리면 실행 전에 알려줍니다.','fn double(n: number)\n  example double(2) is 4\n  return n * 2\nend double\n\nshow double("2")','run'),
 ('`test --strong`은 코드를 조금씩 망가뜨려 보고, 예제가 못 알아채는 실수를 찾아줍니다.','fn adult(age)\n  example adult(30) is true\n  return age > 18\nend adult','test --strong'),
 ('예제가 없으면 실행되지 않습니다.','fn add(a, b)\n  return a + b\nend add\nshow add(1, 2)','run'))
+page('range','값의 범위: `number 0..100`','숫자가 있어야 할 범위를 적습니다. 벗어나면 멈춥니다.','파일에서 읽은 값이 말이 안 될 때(할인율 250%, 나이 -3) 그대로 계산하는 일을 막습니다. `0..`은 0 이상, `..100`은 100 이하입니다.',
+('기본 사용','let percent: number 0..100 = number("25")\nshow 200 - 200 * percent / 100','run'),
+('범위를 벗어나면 멈춥니다.','let percent: number 0..100 = number("250")\nshow 200 - 200 * percent / 100','run'),
+('바뀌는 값에도 계속 적용됩니다.','var stock: number 0.. = 2\nstock -= 1\nshow stock\nstock -= 5','run'))
+page('ensures','함수의 약속: `ensures`','함수가 돌려주는 값이 항상 지켜야 할 조건을 적습니다. `result`가 돌려주는 값입니다.','예제가 미처 생각하지 못한 입력에서 틀리는 함수를 찾습니다. `ground test`가 입력을 많이 만들어 약속을 깨뜨려 봅니다. 증명이 아니라 시험이므로, 못 찾았다고 완전히 맞다는 뜻은 아닙니다.',
+('약속을 지키는 함수.','fn pay(price: number 0..50, percent: number 0..90) -> number\n  ensures result >= 0 and result <= price\n  example pay(50, 10) is 45\n  return price - price * percent / 100\nend pay','test'),
+('예제는 통과하지만 약속을 어기는 함수를 찾아냅니다.','fn without_blank(xs: [text]) -> [text]\n  ensures "" not in result\n  example without_blank(["a", ""]) is ["a"]\n  return if len(xs) > 1 then filter(xs, x -> x != "") else xs\nend without_blank','test'),
+('실행 중에도 확인합니다.','fn half(n: number) -> number\n  ensures result < n\n  example half(10) is 5\n  return n / 2\nend half\n\nshow half(-4)','run'))
 page('effect','부작용 표시: `effect`','파일, 명령, 출력을 다루는 함수에는 `effect`를 붙입니다.','함수 첫 줄만 봐도 바깥을 건드리는지 알 수 있습니다. `effect` 함수에는 예제를 쓰지 않으므로, 계산은 따로 떼어 예제가 있는 함수로 만드는 것이 좋습니다.',
 ('기본 사용','fn greet(name) effect\n  show "안녕, {name}"\nend greet\n\ngreet("민수")','run'),
 ('표시 없이 출력하면 막습니다.','fn greet(name)\n  example greet("a") is none\n  show name\nend greet','run'))
@@ -91,11 +99,14 @@ page('operators','연산자','계산, 비교, 논리 연산자입니다.','`and`
 page('use','파일 나누기: `use`','옆에 있는 다른 `.gnd` 파일의 함수와 `let` 값을 가져옵니다.','여러 프로그램이 같은 함수를 쓸 때 씁니다. 아래 예는 같은 폴더에 `lib.gnd`가 있을 때입니다.',
 ('`lib.gnd`를 가져와 쓰기','use "lib.gnd"\nshow double(LIMIT)','run'))
 page('system','파일과 명령: `read`, `write`, `run`','파일을 읽고 쓰고, 다른 프로그램을 실행합니다.','자동화 스크립트에 씁니다. `run`은 명령을 목록으로 받아 셸을 거치지 않으므로, 이름에 공백이나 특수문자가 있어도 안전합니다.',
-('파일 쓰기와 명령 실행은 허락이 필요합니다. 이 예제는 `ground run --allow-write=memo.txt --allow-run=echo a.gnd`로 실행했습니다.','write("memo.txt", "첫 줄\\n둘째 줄")\nshow lines(read("memo.txt"))\nlet r = run(["echo", "안녕"])\nshow "코드 {r.code}: {trim(r.out)}"','run --allow-write=memo.txt --allow-run=echo'))
+('파일 쓰기와 명령 실행은 허락이 필요합니다. 이 예제는 `ground run --allow-write=memo.txt --allow-run=echo a.gnd`로 실행했습니다.','write("memo.txt", "첫 줄\\n둘째 줄")\nshow lines(read("memo.txt"))\nlet r = run(["echo", "안녕"])\nshow trim(r.out)','run --allow-write=memo.txt --allow-run=echo'))
+page('run-status','실패한 명령: `run`, `run_status`','`run`은 명령이 실패하면 프로그램을 멈춥니다. `run_status`는 멈추지 않고 종료 코드를 줍니다.','실패한 명령이 남긴 반쪽짜리 결과를 진짜로 믿는 일을 막습니다. 종료 코드 자체가 답일 때만 `run_status`를 씁니다.',
+('실패하면 멈춥니다. 이 예제는 `--allow-run=sh`로 실행했습니다.','let r = run(["sh", "-c", "echo 3; echo 연결 끊김 >&2; exit 1"])\nshow number(trim(r.out)) * 2','run --allow-run=sh'),
+('종료 코드를 직접 봅니다. 이 예제도 `--allow-run=sh`로 실행했습니다.','let r = run_status(["sh", "-c", "exit 3"])\nshow "종료 코드 {r.code}"','run --allow-run=sh'))
 page('allow','권한: `--allow-write`, `--allow-run`, `--allow-python`','파일 쓰기, 명령 실행, Python 호출은 실행하는 사람이 허락해야 합니다. 프로그램이 스스로 허락할 수는 없습니다.','AI가 만든 프로그램이 엉뚱한 파일을 고치거나 모르는 명령을 실행하는 일을 막습니다.',
-('허락하지 않은 일이 있으면 시작하지 않습니다.','write("report.txt", "안녕")\nlet r = run(["git", "--version"])\nshow r.code','run'),
-('`ground needs 파일.gnd`는 무엇을 쓰는지 미리 보여줍니다.','write("report.txt", "안녕")\nlet r = run(["git", "--version"])\nshow r.code','needs'),
-('허락하고 실행합니다. 이 예제는 `ground run --allow-write=report.txt --allow-run=git a.gnd`로 실행했고, 옵션은 파일 이름 앞에 둡니다.','write("report.txt", "안녕")\nlet r = run(["git", "--version"])\nshow r.code','run --allow-write=report.txt --allow-run=git'),
+('허락하지 않은 일이 있으면 시작하지 않습니다.','write("report.txt", "안녕")\nlet r = run(["git", "--version"])\nshow starts(r.out, "git version")','run'),
+('`ground needs 파일.gnd`는 무엇을 쓰는지 미리 보여줍니다.','write("report.txt", "안녕")\nlet r = run(["git", "--version"])\nshow starts(r.out, "git version")','needs'),
+('허락하고 실행합니다. 이 예제는 `ground run --allow-write=report.txt --allow-run=git a.gnd`로 실행했고, 옵션은 파일 이름 앞에 둡니다.','write("report.txt", "안녕")\nlet r = run(["git", "--version"])\nshow starts(r.out, "git version")','run --allow-write=report.txt --allow-run=git'),
 ('실행 중에 정해지는 경로도 검사합니다. `try`나 `??`로 넘어갈 수 없습니다. 이 예제는 `--allow-write=out`으로 실행했습니다.','let name = "../secret"\nlet r = try write("out/{name}.txt", "x")\nshow r.ok','run --allow-write=out'))
 page('python','Python 부르기: `python`','Python에 있는 함수를 그대로 부릅니다.','Ground에 없는 기능이나 빠른 계산이 필요할 때 씁니다. 글자, 숫자, 목록, 맵을 돌려주는 함수만 됩니다.',
 ('기본 사용','show python("math.sqrt")(16)\nshow python("statistics.mean")([1, 2, 6])','run --allow-python=statistics'))

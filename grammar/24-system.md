@@ -12,7 +12,7 @@
 write("memo.txt", "첫 줄\n둘째 줄")
 show lines(read("memo.txt"))
 let r = run(["echo", "안녕"])
-show "코드 {r.code}: {trim(r.out)}"
+show trim(r.out)
 ```
 
 출력
@@ -20,9 +20,9 @@ show "코드 {r.code}: {trim(r.out)}"
 ```
 첫 줄
 둘째 줄
-코드 0: 안녕
+안녕
 ```
 
 ---
 
-[← 이전: 파일 나누기](21-use.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 권한 →](23-allow.md)
+[← 이전: 파일 나누기](23-use.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 실패한 명령 →](25-run-status.md)

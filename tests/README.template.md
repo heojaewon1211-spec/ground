@@ -117,10 +117,21 @@ ground run 파일.gnd
 | 분류 | 함수 |
 |---|---|
 | 파일 | `read` `write` `exists` `is_file` `files` `read_jsonl` `mtime` `size` `absolute` |
-| 시스템 | `run` `env` `args` `stdin` `cwd` `home` `now` `exit` |
+| 시스템 | `run` `run_status` `env` `args` `stdin` `cwd` `home` `now` `exit` |
 | Python | `python` |
 
-키워드 전체: `fn` `effect` `example` `is` `fails` `end` `let` `var` `if` `then` `elif` `else` `for` `in` `while` `upto` `return` `break` `continue` `show` `require` `use` `and` `or` `not` `matches` `guess` `because` `settle` `by` `try` `true` `false` `none`
+키워드 전체: `ensures` `fn` `effect` `example` `is` `fails` `end` `let` `var` `if` `then` `elif` `else` `for` `in` `while` `upto` `return` `break` `continue` `show` `require` `use` `and` `or` `not` `matches` `guess` `because` `settle` `by` `try` `true` `false` `none`
+
+## 버전 0.5에서 달라진 점
+
+[비교 시험](study)에서 드러난 약점을 고쳤고, Anthropic의 증명 언어 [Rattle](https://github.com/anthropics/rattle)에서 "함수의 약속"이라는 생각을 가져왔습니다.
+
+- **실패한 명령은 멈춥니다.** `run`은 명령이 실패하면 실패합니다. 종료 코드를 직접 보려면 `run_status`를 씁니다. **0.4까지 `run(...).code`를 쓰던 코드는 고쳐야 합니다.**
+- **값의 범위:** `number 0..100`처럼 적습니다. 인자, 결과, `let`, `var`에 쓸 수 있습니다.
+- **함수의 약속:** `ensures result >= 0`처럼 적으면 `ground test`가 입력 수백 개로 깨뜨려 봅니다. Rattle과 달리 **증명은 아닙니다.** 작은 정수 범위는 빠짐없이 확인합니다.
+- `ground needs`가 프로그램이 기대는 추측도 보여줍니다.
+- 문법서에 "읽은 자료를 의심하라"를 추가했습니다.
+- `x ?? guess 80 because "..."`를 괄호 없이 쓸 수 있고, `require`의 메시지는 생략할 수 있습니다.
 
 ## 버전 0.4에서 달라진 점
 
@@ -173,6 +184,7 @@ python3 tests/build_docs.py               # README와 grammar/ 다시 만들기
 
 - `groundlang/compiler.py`는 Ground를 Python 코드로 바꿔 실행합니다.
 - `groundlang/hot.py`는 `guess`를 쓰는 프로그램에서 추측이 닿지 않는 부분을 찾아 Python으로 실행합니다.
+- `groundlang/trial.py`는 `ensures`를 깨뜨리는 입력을 찾습니다.
 - `groundlang/permit.py`는 권한을 검사합니다.
 - `groundlang/machine.py`는 `guess`를 쓰는 프로그램을 실행하고, 컴파일러가 맞는지 확인하는 기준이기도 합니다.
 - README를 고치려면 `tests/README.template.md`를 고친 뒤 `build_docs.py`를 실행하세요.

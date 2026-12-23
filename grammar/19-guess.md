@@ -27,4 +27,4 @@ This output rests on guesses:
 
 ---
 
-[← 이전: 실패 처리](16-failure.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 추측이 따라가는 범위 →](18-guess-flow.md)
+[← 이전: 실패 처리](18-failure.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 추측이 따라가는 범위 →](20-guess-flow.md)

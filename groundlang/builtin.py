@@ -293,16 +293,27 @@ def read_jsonl(path):
 
 
 @effect("lt", 1)
-def run(cmd, cwd=None):
+def run_status(cmd, cwd=None):
+    """What the program printed and its exit code, whatever that is."""
     if not cmd or any(kind(c) != "text" for c in cmd):
-        raise bug("run: the command must be a list of texts", 'write `run(["git", "status"])`')
+        raise bug("the command must be a list of texts", 'write `run(["git", "status"])`')
     permit.ask_run(cmd)
     import subprocess
     try:
         p = subprocess.run(cmd, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, timeout=600)
     except (OSError, subprocess.TimeoutExpired) as e:
-        raise Failure(f"run: {cmd[0]}: {e}") from None
+        raise Failure(f"cannot run {cmd[0]}: {e}") from None
     return {"code": p.returncode, "out": p.stdout.decode("utf-8", "surrogateescape"), "err": p.stderr.decode("utf-8", "surrogateescape")}
+
+
+@effect("lt", 1)
+def run(cmd, cwd=None):
+    """What the program printed. A program that reports failure is a failure."""
+    r = run_status(cmd, cwd)
+    if r["code"]:
+        said = (r["err"].strip() or r["out"].strip()).split("\n")[-1][:200]
+        raise Failure(f"`{' '.join(cmd)[:80]}` ended with code {r['code']}" + (f": {said}" if said else ""), "when that code is an answer and not a failure, use `run_status(...)`, which gives {code, out, err}")
+    return {"out": r["out"], "err": r["err"]}
 
 
 @effect("t")
@@ -425,31 +436,39 @@ for _kind, _names in {
     "text": "text kind join trim lower upper replace repeat escape hash basename dirname path_join relative json_text match_replace read env cwd home absolute stdin",
     "bool": "starts ends has any all glob_match exists is_file",
     "list": "lines split keys values reverse map filter range match_all sort unique push read_jsonl files args",
-    "map": "match run",
+    "map": "match run run_status",
 }.items():
     for _name in _names.split():
         RESULT[_name] = _kind
 
 
 def fits(v, spec):
-    """Does a value match a declared kind such as ("list", False, ("text", False, None))?"""
-    base, optional, item = spec
+    """Does a value match a declared kind?"""
     if v is None:
-        return optional or base == "any"
-    if base != "any" and kind(v) != base:
+        return spec.optional or spec.base == "any"
+    if spec.base != "any" and kind(v) != spec.base:
         return False
-    return item is None or all(fits(x, item) for x in v)
+    return spec.item is None or all(fits(x, spec.item) for x in v)
+
+
+def in_range(v, spec):
+    if spec.item:
+        return v is None or all(in_range(x, spec.item) for x in v)
+    return v is None or (spec.low is None or v >= spec.low) and (spec.high is None or v <= spec.high)
 
 
 def kind_text(spec):
-    base, optional, item = spec
-    return (f"[{kind_text(item)}]" if item else base) + ("?" if optional else "")
+    low, high = ("" if x is None else text(x) for x in (spec.low, spec.high))
+    return (f"[{kind_text(spec.item)}]" if spec.item else spec.base) + (f" {low}..{high}" if low or high else "") + ("?" if spec.optional else "")
 
 
 def check_kind(v, spec, what):
+    """The wrong kind is a bug in the program; a number out of range is bad data, which `??` and `try` may handle."""
     if not fits(v, spec):
         got = kind(v)
-        if spec[2] and got == "list":
-            got = "a list holding " + ", ".join(sorted({kind(x) for x in v if not fits(x, spec[2])}))
+        if spec.item and got == "list":
+            got = "a list holding " + ", ".join(sorted({kind(x) for x in v if not fits(x, spec.item)}))
         raise bug(f"{what} must be {kind_text(spec)}, got {got}")
+    if not in_range(v, spec):
+        raise Failure(f"{what} must be {kind_text(spec)}, got {text(v)[:60]}")
     return v

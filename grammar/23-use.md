@@ -32,4 +32,4 @@ show double(LIMIT)
 
 ---
 
-[← 이전: 연산자](20-operators.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 파일과 명령 →](22-system.md)
+[← 이전: 연산자](22-operators.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 파일과 명령 →](24-system.md)

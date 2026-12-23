@@ -11,7 +11,7 @@ AI가 만든 프로그램이 엉뚱한 파일을 고치거나 모르는 명령�
 ```
 write("report.txt", "안녕")
 let r = run(["git", "--version"])
-show r.code
+show starts(r.out, "git version")
 ```
 
 출력 (문제를 알림)
@@ -31,7 +31,7 @@ a.gnd:2: permission: running `git --version` is not allowed
 ```
 write("report.txt", "안녕")
 let r = run(["git", "--version"])
-show r.code
+show starts(r.out, "git version")
 ```
 
 출력
@@ -48,13 +48,13 @@ To allow all of it: ground run --allow-write=report.txt --allow-run=git a.gnd
 ```
 write("report.txt", "안녕")
 let r = run(["git", "--version"])
-show r.code
+show starts(r.out, "git version")
 ```
 
 출력
 
 ```
-0
+true
 ```
 
 실행 중에 정해지는 경로도 검사합니다. `try`나 `??`로 넘어갈 수 없습니다. 이 예제는 `--allow-write=out`으로 실행했습니다.
@@ -76,4 +76,4 @@ a.gnd:2: permission: writing `out/../secret.txt` is not allowed
 
 ---
 
-[← 이전: 파일과 명령](22-system.md) | [목차](../README.md#문법-하나씩-보기) | [다음: Python 부르기 →](24-python.md)
+[← 이전: 실패한 명령](25-run-status.md) | [목차](../README.md#문법-하나씩-보기) | [다음: Python 부르기 →](27-python.md)

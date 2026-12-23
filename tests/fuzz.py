@@ -22,6 +22,15 @@ fn both(x: number, y: [number] = [1]) -> number
   example both(1) is 2
   return x + len(y)
 end both
+fn kept(n: number -5..5) -> any
+  ensures result != 3
+  ensures kind(result) != "bool"
+  example kept(1) is 1
+  if n < 0
+    return table.b
+  end if
+  return n
+end kept
 fn down(n)
   example down(0) is 0
   if n <= 0
@@ -62,7 +71,7 @@ class Gen:
             lambda: f"(if hide({e()} == {e()}) then {e()} else {e()})", lambda: f"(hide({e()}) and {e()})", lambda: f"(not hide({e()}))",
             lambda: f"map(hide({e()}), {p} -> {inner()})", lambda: f"filter([1, 2, 3], {p} -> {inner()})", lambda: f"any([1, 2], {p} -> hide({inner()}))",
             lambda: f"hide({p} -> {inner()})({e()})", lambda: f"sort([3, 1, 2], {p} -> {inner()})", lambda: f"table.{r.choice('abcdz')}", lambda: f"(table.{r.choice('abcz')} ?? {e()})",
-            lambda: f"hide({e()})[{e()}]", lambda: f"hide({e()})[{r.randint(0, 2)}:]", lambda: f"len(hide({e()}))", lambda: f"add({e()})", lambda: f"add({e()}, b: {e()})", lambda: f"both(hide({e()}), hide({e()}))",
+            lambda: f"hide({e()})[{e()}]", lambda: f"hide({e()})[{r.randint(0, 2)}:]", lambda: f"len(hide({e()}))", lambda: f"kept({e()})", lambda: f"kept(hide({r.randint(-7, 7)}))", lambda: f"add({e()})", lambda: f"add({e()}, b: {e()})", lambda: f"both(hide({e()}), hide({e()}))",
             lambda: f"down(hide({r.randint(0, 5)}))", lambda: f"({e()} in hide({e()}))", lambda: f"[{e()}, {e()}]", lambda: f"{{k: {e()}, j: {e()}}}.k", lambda: f"text({e()})", lambda: f"number({e()})", lambda: f"(hide({e()}) matches '[a-z]\\d')",
             lambda: f"push(hide({e()}), {e()})", lambda: f"unique([{e()}, {e()}])",
             lambda: f"find(hide({e()}), hide({e()}))", lambda: f"match(hide({e()}), hide({r.choice([WORD, e()])})).text", lambda: f"{r.choice(['min', 'max'])}({e()}, {e()})", lambda: f"max(hide({e()}))",
@@ -77,7 +86,8 @@ class Gen:
             kind = r.choice(["let", "var", "set", "set", "show", "show", "if", "for", "while", "jump", "put", "require"])
             sp = "  " * pad
             if kind in ("let", "var"):
-                out.append(f"{sp}{kind} {v} = {self.expr(names)}")
+                spec = r.choice(["", "", "", ": number", ": number 0..3", ": number?", ": [number 0..]", ": any"])
+                out.append(f"{sp}{kind} {v}{spec} = {self.expr(names)}")
                 names.append(v)
                 if kind == "var":
                     changing.append(v)
@@ -120,6 +130,8 @@ def outcome(src, reference):
             return "static", [p.message for p in s.found]
         code = cli.execute(unit, reference=reference)
     first = err.getvalue().split("\n")[0].split(": ")
+    if first[1:2] == ["depth"]:  # a list that contains itself: both stop, but how much is printed before may differ
+        return code, "", first[:2]
     return code, out.getvalue(), first[:2]  # the wording may differ, the place and the sort of error may not
 
 

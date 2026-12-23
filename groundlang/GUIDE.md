@@ -15,6 +15,13 @@ fn area(w: number, h: number = 1) -> number   # kinds and defaults are optional
   return w * h
 end area                                 # `end` repeats what it closes
 
+fn discounted(price: number 0.., percent: number 0..100) -> number
+  ensures result >= 0 and result <= price   # must hold for every input; `ground test` tries hundreds
+  example discounted(200, 25) is 150
+  example discounted(200, 250) fails     # out of range
+  return price * (1 - percent / 100)
+end discounted
+
 fn first_number(s)
   example first_number("a 42") is 42
   example first_number("none") fails     # an expected failure
@@ -46,6 +53,14 @@ end main
 main()
 ```
 
+## Distrust what you read
+
+Data from files, commands and arguments can be wrong. The program must stop, or say so in its output, instead of giving a normal-looking answer.
+
+- Give each value you read its kind and its real limits: `let percent: number 0..100 = number(row[1])`. Outside them the program stops.
+- `require len(rows) > 0, "no rows in sales.csv"` when nothing was found, or when two things do not fit together.
+- Do not use `??` to replace bad data with a normal value. Let it stop, or show what was skipped.
+
 ## What differs from Python
 
 - `show x` prints. A list prints one item per line. There is no `print`.
@@ -56,11 +71,11 @@ main()
 - `+ - * / // %`, `+= -= *= /=`, `and or not`, `in`, `not in`. No `**`, no chained comparisons.
 - `if c then a else b` is the expression form. Put it in parentheses inside a larger expression.
 - `x -> x + 1` and `(a, b) -> a + b` are short functions. They hold one expression.
-- `require condition, "message"` stops with a message.
+- `require condition, "message"` stops with a message. In a function it states what the caller must give, and `ensures condition` states what the function gives back, as `result`.
 - `use "lib.gnd"` at the top brings in the functions and `let` values of a file next to this one.
 - A name is defined once per function: change a `var` with `=`. A variable may share its name with a built-in: `let lines = lines(s)` works, and `lines(x)` still calls the built-in. `fn` only at the top level, and a value is given back only by `return`.
 - `xs[0]`, `xs[-1]`, `xs[1:3]`, `m.key`, `m["key"]`, `m.key = 1`. Lists and maps are shared when assigned, not copied.
-- Kinds: `text number bool list map function any`, `[text]` for a list of texts, `text?` for text or none.
+- Kinds: `text number bool list map function any`, `[text]` for a list of texts, `text?` for text or none, `number 0..100`, `number 0..`, `[number 1..]`. They work for parameters, results, `let` and `var`.
 
 ## Built-in functions
 
@@ -74,9 +89,9 @@ Pure
 - Maps: `keys values has(map, key)`
 - Other: `kind(x) hash(text) json_parse(text) json_text(x) seconds(iso_time) basename dirname path_join(a, b) relative(path, base)`
 
-Effect. Writing files, running programs and calling Python (except `math`) need permission from the command line: `ground run --allow-write=out --allow-run=git --allow-python=statistics FILE`. `ground needs FILE` lists what a program would use and the options for it. Do not add a permission the user has not agreed to. A refusal is not a failure: `??` and `try` do not catch it.
+Effect. Writing files, running programs and calling Python (except `math`) need permission from the command line: `ground run --allow-write=out --allow-run=git --allow-python=statistics FILE`. `ground needs FILE` lists what a program would use, what it guesses, and the options for it. Do not add a permission the user has not agreed to. A refusal is not a failure: `??` and `try` do not catch it.
 - Files: `read(path) write(path, text) exists is_file files(glob) read_jsonl mtime size absolute`
-- System: `run(["git", "status"], dir)` gives `{code, out, err}` and uses no shell. `env(name) args() stdin() cwd() home() now() exit(code)`
+- System: `run(["git", "status"], dir)` gives `{out, err}`, uses no shell, and fails when the program does. `run_status(...)` gives `{code, out, err}` and leaves the judgement to you. `env(name) args() stdin() cwd() home() now() exit(code)`
 - Python: `python("math.sqrt")(16)` calls any importable function that returns text, numbers, lists or maps.
 
 ## Guesses

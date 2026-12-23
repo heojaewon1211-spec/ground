@@ -171,7 +171,7 @@ class Language(unittest.TestCase):
         self.assertEqual(go(["--allow-write=out"], write.format("out/new/b.txt")).returncode, 0)
         self.assertEqual(go(["--allow-write=b.txt"], write.format("b.txt")).returncode, 0)
         self.assertEqual(go(["--allow-write="], "show 1").returncode, 2)
-        cmd = 'let c = "{}"\nshow run([c, "{}"]).code'
+        cmd = 'let c = "{}"\nshow run_status([c, "{}"]).code'
         self.assertEqual(go(["--allow-run=echo hi"], cmd.format("echo", "hi")).stdout, "0\n")
         for option, a, b in (("echo hi", "echo", "no"), ("echo", "./echo", "hi"), ("echo", "echo2", "hi")):
             self.assertIn("permission", go([f"--allow-run={option}"], cmd.format(a, b)).stderr)
@@ -182,9 +182,44 @@ class Language(unittest.TestCase):
         self.assertIn("permission", go(["--allow-read=out"], 'let p = "p.gnd"\nshow read(p)').stderr)
         self.assertEqual(go(["--allow-read=out"], 'show len(files("*.gnd"))').returncode, 2)
 
+    def test_failed_commands_stop(self):
+        go = lambda src: self.go(src, verb=["run", "--allow-run=sh"])
+        r = go('let r = run(["sh", "-c", "echo 3; echo lost >&2; exit 1"])\nshow r.out')
+        self.assertEqual((r.returncode, r.stdout), (1, ""))
+        self.assertIn("ended with code 1: lost", r.stderr)
+        self.assertEqual(go('show run_status(["sh", "-c", "exit 3"]).code\nlet r = try run(["sh", "-c", "exit 1"])\nshow r.ok\nshow trim(run(["sh", "-c", "echo hi"]).out)').stdout, "3\nfalse\nhi\n")
+        self.fails('show run(["sh"]).code', "run_status", code=2)
+
+    def test_ranges(self):
+        self.assertEqual(self.out('let a: number 0..100 = 100\nlet b: number -5..-1 = -5\nlet c: number? ..3 = none\nlet d: [number 0..] = [0, 2.5]\nshow [a, b, c, d]'), "100\n-5\nnone\n[0, 2.5]\n")
+        for spec, bad in (("number 0..100", "101"), ("number 0..", "-1"), ("number ..3", "3.5"), ("[number 1..2]", "[1, 3]")):
+            self.fails(f"let v = {bad}\nlet a: {spec} = v", f"`a` must be {spec}, got")
+        self.fails("var n: number 0..2 = 1\nn += 1\nshow n\nn += 1\nshow n", "got 3")
+        self.assertEqual(self.out("fn f(p: number 0..1)\n  example f(1) is 1\n  example f(2) fails\n  return p\nend f\nshow f(7) ?? 0"), "0\n")
+        self.fails("let a: number 5..1 = 2", "is empty", code=2)
+        self.fails('let a: number = "x"', "must be number, got text", code=2)
+
+    def test_promises(self):
+        good = "fn half(n: number 0..100) -> number\n  ensures result <= n\n  example half(4) is 2\n  return n / 2\nend half"
+        r = self.go(good, verb="test")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("every one of 101 whole-number inputs", r.stdout)
+        r = self.go(good.replace("0..100", ""), verb="test")
+        self.assertEqual(r.returncode, 1)
+        self.assertRegex(r.stdout, r"half\(-\S+\)`: this promise does not hold")
+        self.fails(good.replace("0..100", "") + "\nshow half(-4)", "p.gnd:2: ensures")
+        r = self.go('fn head(xs: [text]) -> text\n  ensures result in xs\n  example head(["a"]) is "a"\n  require len(xs) > 0\n  let result = xs[0]\n  return result\nend head', verb="test")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("tested, not proved", r.stdout)
+        self.fails("fn f(x)\n  ensures nope > 1\n  example f(1) is 1\n  return x\nend f", "`nope` is not defined", code=2)
+        self.fails("ensures 1 == 1", "belongs inside a function", code=2)
+
+    def test_quotes_inside_braces(self):
+        self.assertEqual(self.out('let m = {a: "x"}\nlet k = "a"\nshow "{m[\\"{k}\\"]} {m["a"]} {m.b ?? \\"none\\"}"\nshow m.b ?? guess 3 because "x"').split("\n")[:2], ["x x none", "3  [guess 1]"])
+
     def test_needs(self):
-        r = json.loads(self.go('fn save(p) effect\n  write(p, "x")\nend save\nsave("a")\nshow run(["git", "log"]).out\nshow read("b")', verb=["needs", "--json"]).stdout)
-        self.assertEqual([(n["kind"], n["what"]) for n in r["needs"]], [("write", "decided while running"), ("run", "git log"), ("read", "b")])
+        r = json.loads(self.go('fn save(p) effect\n  write(p, "x")\nend save\nsave("a")\nshow run(["git", "log"]).out\nshow read("b")\nlet p = guess 80 because "x"\nshow p', verb=["needs", "--json"]).stdout)
+        self.assertEqual([(n["kind"], n["what"]) for n in r["needs"]], [("write", "decided while running"), ("run", "git log"), ("read", "b"), ("guess", "80")])
         self.assertEqual(r["options"], ["--allow-write=FOLDER", "--allow-run=git"])
 
     def test_command_line(self):

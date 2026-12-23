@@ -105,24 +105,27 @@ ground run 파일.gnd
 | 6 | [반복: `for`](grammar/06-for.md) | 목록이나 맵을 하나씩 돌면서 반복합니다 |
 | 7 | [제한이 있는 반복: `while`, `upto`](grammar/07-while.md) | 조건이 참인 동안 반복합니다 |
 | 8 | [함수: `fn`, `example`, `return`](grammar/08-fn.md) | 함수를 만듭니다 |
-| 9 | [부작용 표시: `effect`](grammar/09-effect.md) | 파일, 명령, 출력을 다루는 함수에는 `effect`를 붙입니다 |
-| 10 | [짧은 함수: `->`](grammar/10-lambda.md) | 이름 없는 한 줄짜리 함수입니다 |
-| 11 | [이어 넘기기: `\|>`](grammar/11-pipe.md) | 왼쪽 값을 오른쪽 함수의 첫째 인자로 넘깁니다 |
-| 12 | [글자 찾기: `find`, `match`](grammar/12-pattern.md) | `find`는 글자의 위치를, `match`는 정규식에 맞는 부분을 찾습니다 |
-| 13 | [점으로 부르기: `x.f()`](grammar/13-dot.md) | `x.f(a)`는 `f(x, a)`와 같습니다 |
-| 14 | [목록: `[ ]`](grammar/14-list.md) | 값을 순서대로 담습니다 |
-| 15 | [맵: `{ }`](grammar/15-map.md) | 이름을 붙여 값을 담습니다 |
-| 16 | [실패 처리: `??`, `try`, `require`](grammar/16-failure.md) | 없는 파일이나 없는 키는 "실패"이고, 처리하지 않으면 프로그램이 멈춥니다 |
-| 17 | [추측 표시: `guess`, `because`](grammar/17-guess.md) | 확인하지 않은 값이라는 표시를 붙입니다 |
-| 18 | [추측이 따라가는 범위](grammar/18-guess-flow.md) | 추측으로 갈라진 조건, 반복, 파일 저장까지 표시가 따라갑니다 |
-| 19 | [추측 확정: `settle`, `by`](grammar/19-settle.md) | 증거를 대고 추측 표시를 없앱니다 |
-| 20 | [연산자](grammar/20-operators.md) | 계산, 비교, 논리 연산자입니다 |
-| 21 | [파일 나누기: `use`](grammar/21-use.md) | 옆에 있는 다른 `.gnd` 파일의 함수와 `let` 값을 가져옵니다 |
-| 22 | [파일과 명령: `read`, `write`, `run`](grammar/22-system.md) | 파일을 읽고 쓰고, 다른 프로그램을 실행합니다 |
-| 23 | [권한: `--allow-write`, `--allow-run`, `--allow-python`](grammar/23-allow.md) | 파일 쓰기, 명령 실행, Python 호출은 실행하는 사람이 허락해야 합니다 |
-| 24 | [Python 부르기: `python`](grammar/24-python.md) | Python에 있는 함수를 그대로 부릅니다 |
-| 25 | [다른 언어의 말을 썼을 때](grammar/25-other-words.md) | `print`, `None`, `append`처럼 다른 언어에서 쓰는 말을 쓰면, Ground에서는 어떻게 적는지 알려줍니다 |
-| 26 | [주석: `#`](grammar/26-comment.md) | `#` 뒤는 실행하지 않습니다 |
+| 9 | [값의 범위: `number 0..100`](grammar/09-range.md) | 숫자가 있어야 할 범위를 적습니다 |
+| 10 | [함수의 약속: `ensures`](grammar/10-ensures.md) | 함수가 돌려주는 값이 항상 지켜야 할 조건을 적습니다 |
+| 11 | [부작용 표시: `effect`](grammar/11-effect.md) | 파일, 명령, 출력을 다루는 함수에는 `effect`를 붙입니다 |
+| 12 | [짧은 함수: `->`](grammar/12-lambda.md) | 이름 없는 한 줄짜리 함수입니다 |
+| 13 | [이어 넘기기: `\|>`](grammar/13-pipe.md) | 왼쪽 값을 오른쪽 함수의 첫째 인자로 넘깁니다 |
+| 14 | [글자 찾기: `find`, `match`](grammar/14-pattern.md) | `find`는 글자의 위치를, `match`는 정규식에 맞는 부분을 찾습니다 |
+| 15 | [점으로 부르기: `x.f()`](grammar/15-dot.md) | `x.f(a)`는 `f(x, a)`와 같습니다 |
+| 16 | [목록: `[ ]`](grammar/16-list.md) | 값을 순서대로 담습니다 |
+| 17 | [맵: `{ }`](grammar/17-map.md) | 이름을 붙여 값을 담습니다 |
+| 18 | [실패 처리: `??`, `try`, `require`](grammar/18-failure.md) | 없는 파일이나 없는 키는 "실패"이고, 처리하지 않으면 프로그램이 멈춥니다 |
+| 19 | [추측 표시: `guess`, `because`](grammar/19-guess.md) | 확인하지 않은 값이라는 표시를 붙입니다 |
+| 20 | [추측이 따라가는 범위](grammar/20-guess-flow.md) | 추측으로 갈라진 조건, 반복, 파일 저장까지 표시가 따라갑니다 |
+| 21 | [추측 확정: `settle`, `by`](grammar/21-settle.md) | 증거를 대고 추측 표시를 없앱니다 |
+| 22 | [연산자](grammar/22-operators.md) | 계산, 비교, 논리 연산자입니다 |
+| 23 | [파일 나누기: `use`](grammar/23-use.md) | 옆에 있는 다른 `.gnd` 파일의 함수와 `let` 값을 가져옵니다 |
+| 24 | [파일과 명령: `read`, `write`, `run`](grammar/24-system.md) | 파일을 읽고 쓰고, 다른 프로그램을 실행합니다 |
+| 25 | [실패한 명령: `run`, `run_status`](grammar/25-run-status.md) | `run`은 명령이 실패하면 프로그램을 멈춥니다 |
+| 26 | [권한: `--allow-write`, `--allow-run`, `--allow-python`](grammar/26-allow.md) | 파일 쓰기, 명령 실행, Python 호출은 실행하는 사람이 허락해야 합니다 |
+| 27 | [Python 부르기: `python`](grammar/27-python.md) | Python에 있는 함수를 그대로 부릅니다 |
+| 28 | [다른 언어의 말을 썼을 때](grammar/28-other-words.md) | `print`, `None`, `append`처럼 다른 언어에서 쓰는 말을 쓰면, Ground에서는 어떻게 적는지 알려줍니다 |
+| 29 | [주석: `#`](grammar/29-comment.md) | `#` 뒤는 실행하지 않습니다 |
 
 ## 내장 함수
 
@@ -142,10 +145,21 @@ ground run 파일.gnd
 | 분류 | 함수 |
 |---|---|
 | 파일 | `read` `write` `exists` `is_file` `files` `read_jsonl` `mtime` `size` `absolute` |
-| 시스템 | `run` `env` `args` `stdin` `cwd` `home` `now` `exit` |
+| 시스템 | `run` `run_status` `env` `args` `stdin` `cwd` `home` `now` `exit` |
 | Python | `python` |
 
-키워드 전체: `fn` `effect` `example` `is` `fails` `end` `let` `var` `if` `then` `elif` `else` `for` `in` `while` `upto` `return` `break` `continue` `show` `require` `use` `and` `or` `not` `matches` `guess` `because` `settle` `by` `try` `true` `false` `none`
+키워드 전체: `ensures` `fn` `effect` `example` `is` `fails` `end` `let` `var` `if` `then` `elif` `else` `for` `in` `while` `upto` `return` `break` `continue` `show` `require` `use` `and` `or` `not` `matches` `guess` `because` `settle` `by` `try` `true` `false` `none`
+
+## 버전 0.5에서 달라진 점
+
+[비교 시험](study)에서 드러난 약점을 고쳤고, Anthropic의 증명 언어 [Rattle](https://github.com/anthropics/rattle)에서 "함수의 약속"이라는 생각을 가져왔습니다.
+
+- **실패한 명령은 멈춥니다.** `run`은 명령이 실패하면 실패합니다. 종료 코드를 직접 보려면 `run_status`를 씁니다. **0.4까지 `run(...).code`를 쓰던 코드는 고쳐야 합니다.**
+- **값의 범위:** `number 0..100`처럼 적습니다. 인자, 결과, `let`, `var`에 쓸 수 있습니다.
+- **함수의 약속:** `ensures result >= 0`처럼 적으면 `ground test`가 입력 수백 개로 깨뜨려 봅니다. Rattle과 달리 **증명은 아닙니다.** 작은 정수 범위는 빠짐없이 확인합니다.
+- `ground needs`가 프로그램이 기대는 추측도 보여줍니다.
+- 문법서에 "읽은 자료를 의심하라"를 추가했습니다.
+- `x ?? guess 80 because "..."`를 괄호 없이 쓸 수 있고, `require`의 메시지는 생략할 수 있습니다.
 
 ## 버전 0.4에서 달라진 점
 
@@ -198,6 +212,7 @@ python3 tests/build_docs.py               # README와 grammar/ 다시 만들기
 
 - `groundlang/compiler.py`는 Ground를 Python 코드로 바꿔 실행합니다.
 - `groundlang/hot.py`는 `guess`를 쓰는 프로그램에서 추측이 닿지 않는 부분을 찾아 Python으로 실행합니다.
+- `groundlang/trial.py`는 `ensures`를 깨뜨리는 입력을 찾습니다.
 - `groundlang/permit.py`는 권한을 검사합니다.
 - `groundlang/machine.py`는 `guess`를 쓰는 프로그램을 실행하고, 컴파일러가 맞는지 확인하는 기준이기도 합니다.
 - README를 고치려면 `tests/README.template.md`를 고친 뒤 `build_docs.py`를 실행하세요.

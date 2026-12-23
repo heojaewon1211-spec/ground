@@ -196,6 +196,10 @@ def variants(node):
     if not isinstance(node, tuple) or not node:
         return
     k = node[0]
+    if k == "return" and len(node) > 3:  # the promises are the test, not the thing tested
+        for line, what, new in variants(node[:3]):
+            yield line, what, new + node[3:]
+        return
     if k in ("bin", "logic") and len(node) == 5 and node[2] in SWAPS:
         yield node[1], f"`{node[2]}` became `{SWAPS[node[2]]}`", node[:2] + (SWAPS[node[2]],) + node[3:]
     elif k == "lit" and len(node) == 3 and node[2].__class__ is int:
@@ -245,6 +249,25 @@ def weak_examples(units):
     return tried, out
 
 
+def promises(main):
+    """Look for inputs that break an `ensures`. Prints what was tried and returns the counterexamples."""
+    from .trial import attack
+    sys.setrecursionlimit(20000)
+    machine, broken = Machine(), []
+    constants(family(main), machine)
+    for f in main.own:
+        found = attack(f, main, machine)
+        if not found:
+            continue
+        tried, refused, complete, problem = found
+        if problem:
+            broken.append(problem)
+        else:
+            print(f"{where(Problem('', '', file=main))}: `{f.name}` kept its promises for {'every one of' if complete else 'all of'} {tried} {'whole-number ' if complete else ''}inputs"
+                  + (f" ({refused} of them refused)" if refused else "") + ("" if complete else "; tested, not proved"))
+    return broken
+
+
 def test(paths, strong):
     code = 0
     for path in paths:
@@ -252,16 +275,19 @@ def test(paths, strong):
         main = prepare(path)
         units = family(main)
         passed, failed = run_examples(units, main)
+        broken = [] if failed else promises(main)
+        for p in broken:
+            print(report(p))
         for p in failed:
             print(report(p))
-        if strong and not failed:
+        if strong and not failed and not broken:
             tried, weak = weak_examples([main])
             for p in weak:
                 print(report(p))
             print(f"{path}: {tried - len(weak)} of {tried} small mistakes would be noticed")
             code = code or (1 if weak else 0)
-        print(f"{path}: {passed} example(s) passed, {len(failed)} failed")
-        code = 1 if failed else code
+        print(f"{path}: {passed} example(s) passed, {len(failed)} failed" + (f", {len(broken)} promise(s) broken" if broken else ""))
+        code = 1 if failed or broken else code
     return code
 
 

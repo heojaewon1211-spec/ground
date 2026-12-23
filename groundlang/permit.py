@@ -125,7 +125,7 @@ def needs(unit):
         if not args:
             return None
         a = args[0]
-        if name == "run":
+        if name in ("run", "run_status"):
             words = []
             while a[0] == "bin" and a[2] == "+":  # ["git"] + rest: the beginning is known
                 a = a[3]
@@ -144,7 +144,7 @@ def needs(unit):
                 todo.append((f.body, f.unit))
                 todo.append(([d for _, _, d in f.specs if d], f.unit))
         elif name in B.EFFECT:
-            kind = "read" if name in READS else name if name in ("write", "run", "python", "env") else None
+            kind = "read" if name in READS else "run" if name == "run_status" else name if name in ("write", "run", "python", "env") else None
             if kind:
                 found.append((kind, value(name, args), u, line))
 
@@ -152,6 +152,8 @@ def needs(unit):
         if isinstance(e, tuple) and e:
             if e[0] == "lit":
                 return
+            if e[0] == "guess":
+                found.append(("guess", e[2][2] if e[2][0] == "lit" and isinstance(e[2][2], str) else str(e[2][2]) if e[2][0] == "lit" else None, u, e[1]))
             if e[0] == "call":
                 name, args = target(e, u)
                 if name:
@@ -181,7 +183,7 @@ def refused(unit):
     """Problems for what is certainly not allowed, so that a program does not stop halfway."""
     out = []
     for kind, value, u, line in needs(unit):
-        if kind == "env":
+        if kind in ("env", "guess"):
             continue
         if value is None:
             bad = not ALLOWED[kind]
@@ -212,5 +214,5 @@ def summary(found):
             one = {"write": "FOLDER", "run": "PROGRAM", "python": "MODULE"}[kind] if value is None else value[0] if kind == "run" else value
             if one not in flags[kind]:
                 flags[kind].append(one)
-    order = ("write", "run", "python", "read", "env")
+    order = ("write", "run", "python", "read", "env", "guess")
     return sorted(((k, w, at) for (k, w), at in rows.items()), key=lambda r: order.index(r[0])), [f"--allow-{k}={','.join(v)}" for k, v in sorted(flags.items(), key=lambda f: order.index(f[0]))]
