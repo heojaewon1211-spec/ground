@@ -6,7 +6,7 @@ import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from groundlang import cli  # noqa: E402
+from groundlang import cli, hot  # noqa: E402
 from groundlang.check import UNITS  # noqa: E402
 
 # hide() keeps the checker from knowing the kind, so mistakes survive until the program runs.
@@ -146,6 +146,34 @@ def leaks(count=2000, seed=0):
     return 0
 
 
+def speed(count=2000, seed=0):
+    """The guess-free parts of a program run as Python; that must change nothing."""
+    keep, hot.HOT, used = hot.HOT, 0, 0
+    run = hot.Heat.run
+
+    def counted(self, native, args):
+        nonlocal used
+        done = run(self, native, args)
+        used += done[0]
+        return done
+    hot.Heat.run = counted
+    try:
+        for i in range(seed, seed + count):
+            src = Gen(i).program()
+            at = src.index("let table")
+            src = src[:at] + 'let secret = guess 2 because "g"\n' + src[at:]
+            if i % 3:  # let the guess take part
+                src = src.replace("hide(2)", "hide(secret)").replace("hide(1)", "hide(secret)", 2).replace("example hide(secret)", "example hide(1)")
+            a, b = outcome(src, False), outcome(src, True)
+            if a != b:
+                print(f"seed {i} differs\n{src}\nfast:      {a}\nreference: {b}")
+                return 1
+    finally:
+        hot.HOT, hot.Heat.run = keep, run
+    print(f"{count} programs with a guess agree; {used} parts of them ran as Python")
+    return 0
+
+
 def main(count=2000, seed=0):
     seen = {"static": 0, 0: 0, 1: 0}
     for i in range(seed, seed + count):
@@ -161,4 +189,4 @@ def main(count=2000, seed=0):
 
 if __name__ == "__main__":
     numbers = list(map(int, sys.argv[1:]))
-    sys.exit(main(*numbers) or leaks(*numbers))
+    sys.exit(main(*numbers) or speed(*numbers) or leaks(*numbers))

@@ -39,10 +39,31 @@ ground run 파일.gnd
 | `ground check 파일.gnd` | 실행하지 않고 모든 문제를 찾음. `--json`은 도구용 출력 |
 | `ground test 파일.gnd` | 모든 `example` 실행 |
 | `ground test --strong 파일.gnd` | 예제가 허술한 곳까지 찾음 |
+| `ground needs 파일.gnd` | 어떤 파일, 명령, Python 함수를 쓰는지 미리 보여줌 |
 | `ground fmt 파일.gnd` | 들여쓰기 정리 |
 | `ground -c 'show 1 + 1'` | 짧은 코드 바로 실행 |
 | `ground repl` | 한 줄씩 입력하며 써보기 |
 | `ground guide` | AI에게 읽힐 한 페이지 문법서(영어) |
+
+## 안전
+
+파일 쓰기, 명령 실행, Python 호출은 허락 없이는 안 됩니다. 허락은 실행할 때 파일 이름 앞에 적습니다.
+
+| 옵션 | 허락하는 것 |
+|---|---|
+| `--allow-write=결과,메모.txt` | 그 폴더와 파일에만 쓰기 |
+| `--allow-run=git,"npm test"` | 그 말로 시작하는 명령만 실행 |
+| `--allow-python=statistics` | 그 Python 모듈의 함수만 호출. `math`는 허락 없이 가능 |
+| `--allow-read=자료` | 읽기도 그 폴더로 제한. 안 적으면 읽기는 자유 |
+| `--allow-all` | 전부 허락 |
+
+**막지 못하는 것**
+
+- 허락한 명령이 하는 일. `--allow-run=python3`을 주면 그 명령은 무엇이든 할 수 있습니다.
+- 파일과 환경 변수를 읽어 화면에 보여주는 일. 비밀 파일이 있으면 `--allow-read`로 좁히세요. 환경 변수는 좁힐 수 없습니다.
+- 메모리나 시간을 많이 쓰는 일.
+
+모르는 사람의 코드는 컨테이너처럼 분리된 곳에서 실행하세요.
 
 ## Claude에게 쓰게 하려면
 
@@ -93,9 +114,10 @@ ground run 파일.gnd
 | 20 | [연산자](grammar/20-operators.md) | 계산, 비교, 논리 연산자입니다 |
 | 21 | [파일 나누기: `use`](grammar/21-use.md) | 옆에 있는 다른 `.gnd` 파일의 함수와 `let` 값을 가져옵니다 |
 | 22 | [파일과 명령: `read`, `write`, `run`](grammar/22-system.md) | 파일을 읽고 쓰고, 다른 프로그램을 실행합니다 |
-| 23 | [Python 부르기: `python`](grammar/23-python.md) | Python에 있는 함수를 그대로 부릅니다 |
-| 24 | [다른 언어의 말을 썼을 때](grammar/24-other-words.md) | `print`, `None`, `append`처럼 다른 언어에서 쓰는 말을 쓰면, Ground에서는 어떻게 적는지 알려줍니다 |
-| 25 | [주석: `#`](grammar/25-comment.md) | `#` 뒤는 실행하지 않습니다 |
+| 23 | [권한: `--allow-write`, `--allow-run`, `--allow-python`](grammar/23-allow.md) | 파일 쓰기, 명령 실행, Python 호출은 실행하는 사람이 허락해야 합니다 |
+| 24 | [Python 부르기: `python`](grammar/24-python.md) | Python에 있는 함수를 그대로 부릅니다 |
+| 25 | [다른 언어의 말을 썼을 때](grammar/25-other-words.md) | `print`, `None`, `append`처럼 다른 언어에서 쓰는 말을 쓰면, Ground에서는 어떻게 적는지 알려줍니다 |
+| 26 | [주석: `#`](grammar/26-comment.md) | `#` 뒤는 실행하지 않습니다 |
 
 ## 내장 함수
 
@@ -120,6 +142,20 @@ ground run 파일.gnd
 
 키워드 전체: `fn` `effect` `example` `is` `fails` `end` `let` `var` `if` `then` `elif` `else` `for` `in` `while` `upto` `return` `break` `continue` `show` `require` `use` `and` `or` `not` `matches` `guess` `because` `settle` `by` `try` `true` `false` `none`
 
+## 버전 0.4에서 달라진 점
+
+- 권한: 위의 "안전"을 보세요. **0.3까지의 프로그램이 파일을 쓰거나 명령을 실행한다면 이제 옵션이 필요합니다.**
+- `guess`를 쓰는 프로그램에서 추측이 닿지 않는 반복문과 함수는 Python으로 바꿔 실행합니다.
+- 시작할 때 꼭 필요한 것만 불러옵니다.
+
+| | 0.3 | 0.4 |
+|---|---|---|
+| 한 줄짜리 프로그램 (Python 자체 시작이 약 0.011초) | 0.022초 | 0.015초 |
+| `guess`가 있는 프로그램의 30만 번 반복 | 0.75초 | 0.05초 |
+| `guess`가 있는 프로그램의 함수 2만 8천 번 호출 | 0.26초 | 0.02초 |
+
+추측이 직접 섞인 계산은 하나하나 따라가야 해서 여전히 느립니다.
+
 ## 버전 0.3에서 달라진 점
 
 Python에서 온 단어는 Python과 같은 뜻으로만 씁니다. 뜻이 다르면 AI가 오류 없이 틀린 답을 만들기 때문입니다.
@@ -139,7 +175,7 @@ Python에서 온 단어는 Python과 같은 뜻으로만 씁니다. 뜻이 다�
 | 글자와 맵 6만 번 처리 | 0.40초 | 0.10초 |
 | 작은 AI(Claude Haiku)가 문법서만 읽고 한 번에 맞힌 과제 | 24개 중 15개 | 24개 중 21개 |
 
-시간은 프로그램 시작까지 포함한 값입니다. `guess`를 쓰는 프로그램은 추적이 필요해서 훨씬 느립니다(30만 번 반복에 약 0.75초). AI 시험은 언어를 고칠 때 쓰지 않은 과제 8개를 3번씩 풀게 한 것입니다. 표본이 작으니 대략의 경향으로만 보세요.
+시간은 프로그램 시작까지 포함한 값입니다. AI 시험은 언어를 고칠 때 쓰지 않은 과제 8개를 3번씩 풀게 한 것입니다. 표본이 작으니 대략의 경향으로만 보세요.
 
 - 다른 언어의 습관 허용: `s.trim()`, `xs[1:3]`, `n += 1`, `7 // 2`, 내장 함수와 같은 변수 이름
 - 인자의 종류, 기본값, 이름 붙인 인자
@@ -156,5 +192,7 @@ python3 tests/build_docs.py               # README와 grammar/ 다시 만들기
 ```
 
 - `groundlang/compiler.py`는 Ground를 Python 코드로 바꿔 실행합니다.
+- `groundlang/hot.py`는 `guess`를 쓰는 프로그램에서 추측이 닿지 않는 부분을 찾아 Python으로 실행합니다.
+- `groundlang/permit.py`는 권한을 검사합니다.
 - `groundlang/machine.py`는 `guess`를 쓰는 프로그램을 실행하고, 컴파일러가 맞는지 확인하는 기준이기도 합니다.
 - README를 고치려면 `tests/README.template.md`를 고친 뒤 `build_docs.py`를 실행하세요.

@@ -81,7 +81,7 @@ page('guess','추측 표시: `guess`, `because`','확인하지 않은 값이라�
 ('표시가 계산을 따라감','let rate = guess 1400 because "오늘 환율을 확인하지 않음"\nlet price = 20 * rate\nshow "가격: {price}원"\nshow "배송비: 3000원"','run'))
 page('guess-flow','추측이 따라가는 범위','추측으로 갈라진 조건, 반복, 파일 저장까지 표시가 따라갑니다.','추측 때문에 결과가 달라질 수 있는 곳을 놓치지 않기 위해서입니다. 한 가지 예외가 있습니다. 이름이 두 개인 목록을 추측에 따라 바꾸면, 그때 쓴 이름에만 표시가 붙습니다.',
 ('선택되지 않은 가지의 값에도 표시가 붙습니다. 추측이 달랐다면 바뀌었을 값이기 때문입니다.','let members = guess 5 because "인원 미확정"\nvar room = "작은 방"\nif members > 10\n  room = "큰 방"\nend if\nshow room','run'),
-('파일에 저장한 추측도 알려줍니다.','let members = guess 5 because "인원 미확정"\nwrite("plan.txt", "{members}명")\nshow "저장함"','run'))
+('파일에 저장한 추측도 알려줍니다.','let members = guess 5 because "인원 미확정"\nwrite("plan.txt", "{members}명")\nshow "저장함"','run --allow-write=plan.txt'))
 page('settle','추측 확정: `settle`, `by`','증거를 대고 추측 표시를 없앱니다.','값을 실제로 확인한 뒤에 씁니다. 증거가 비어 있으면 거부합니다. 증거가 맞는 내용인지까지 판단하지는 못합니다.',
 ('기본 사용','let rate = guess 1400 because "확인 전"\nlet checked = settle rate by "은행 고시 환율 1400원"\nshow 20 * checked','run'),
 ('증거가 없으면','let rate = guess 1400 because "확인 전"\nshow settle rate by ""','run'))
@@ -91,9 +91,14 @@ page('operators','연산자','계산, 비교, 논리 연산자입니다.','`and`
 page('use','파일 나누기: `use`','옆에 있는 다른 `.gnd` 파일의 함수와 `let` 값을 가져옵니다.','여러 프로그램이 같은 함수를 쓸 때 씁니다. 아래 예는 같은 폴더에 `lib.gnd`가 있을 때입니다.',
 ('`lib.gnd`를 가져와 쓰기','use "lib.gnd"\nshow double(LIMIT)','run'))
 page('system','파일과 명령: `read`, `write`, `run`','파일을 읽고 쓰고, 다른 프로그램을 실행합니다.','자동화 스크립트에 씁니다. `run`은 명령을 목록으로 받아 셸을 거치지 않으므로, 이름에 공백이나 특수문자가 있어도 안전합니다.',
-('기본 사용','write("memo.txt", "첫 줄\\n둘째 줄")\nshow lines(read("memo.txt"))\nlet r = run(["echo", "안녕"])\nshow "코드 {r.code}: {trim(r.out)}"','run'))
+('파일 쓰기와 명령 실행은 허락이 필요합니다. 이 예제는 `ground run --allow-write=memo.txt --allow-run=echo a.gnd`로 실행했습니다.','write("memo.txt", "첫 줄\\n둘째 줄")\nshow lines(read("memo.txt"))\nlet r = run(["echo", "안녕"])\nshow "코드 {r.code}: {trim(r.out)}"','run --allow-write=memo.txt --allow-run=echo'))
+page('allow','권한: `--allow-write`, `--allow-run`, `--allow-python`','파일 쓰기, 명령 실행, Python 호출은 실행하는 사람이 허락해야 합니다. 프로그램이 스스로 허락할 수는 없습니다.','AI가 만든 프로그램이 엉뚱한 파일을 고치거나 모르는 명령을 실행하는 일을 막습니다.',
+('허락하지 않은 일이 있으면 시작하지 않습니다.','write("report.txt", "안녕")\nlet r = run(["git", "--version"])\nshow r.code','run'),
+('`ground needs 파일.gnd`는 무엇을 쓰는지 미리 보여줍니다.','write("report.txt", "안녕")\nlet r = run(["git", "--version"])\nshow r.code','needs'),
+('허락하고 실행합니다. 이 예제는 `ground run --allow-write=report.txt --allow-run=git a.gnd`로 실행했고, 옵션은 파일 이름 앞에 둡니다.','write("report.txt", "안녕")\nlet r = run(["git", "--version"])\nshow r.code','run --allow-write=report.txt --allow-run=git'),
+('실행 중에 정해지는 경로도 검사합니다. `try`나 `??`로 넘어갈 수 없습니다. 이 예제는 `--allow-write=out`으로 실행했습니다.','let name = "../secret"\nlet r = try write("out/{name}.txt", "x")\nshow r.ok','run --allow-write=out'))
 page('python','Python 부르기: `python`','Python에 있는 함수를 그대로 부릅니다.','Ground에 없는 기능이나 빠른 계산이 필요할 때 씁니다. 글자, 숫자, 목록, 맵을 돌려주는 함수만 됩니다.',
-('기본 사용','show python("math.sqrt")(16)\nshow python("statistics.mean")([1, 2, 6])','run'))
+('기본 사용','show python("math.sqrt")(16)\nshow python("statistics.mean")([1, 2, 6])','run --allow-python=statistics'))
 page('other-words','다른 언어의 말을 썼을 때','`print`, `None`, `append`처럼 다른 언어에서 쓰는 말을 쓰면, Ground에서는 어떻게 적는지 알려줍니다.','AI가 틀려도 한 번에 고칠 수 있게 하려는 기능입니다. 문제는 처음 하나만이 아니라 모두 보여줍니다.',
 ('한꺼번에 알려줍니다.','let xs = [1]\nxs.append(2)\nprint(xs)\nshow None','run'))
 page('comment','주석: `#`','`#` 뒤는 실행하지 않습니다.','코드만 봐서는 알 수 없는 이유를 적을 때 씁니다.',

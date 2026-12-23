@@ -140,13 +140,52 @@ class Language(unittest.TestCase):
 
     def test_guess_reaches_files_and_later_lines(self):
         g = 'let p = guess 5 because "unsure"\n'
-        self.assertIn("unsure", self.out(g + 'write("a.txt", "{p}")'))
-        r = self.go(g + 'write("b.txt", "{p}")', verb=["run", "--strict"])
+        self.assertIn("unsure", self.go(g + 'write("a.txt", "{p}")', verb=["run", "--allow-write=a.txt"]).stdout)
+        r = self.go(g + 'write("b.txt", "{p}")', verb=["run", "--allow-all", "--strict"])
         self.assertEqual(r.returncode, 1)
         self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "b.txt")))
         self.assertIn("1  [guess 1]", self.out(g + "var z = 1\nif p > 9\n  z = 2\nend if\nshow z"))
         self.assertIn("late  [guess 1]", self.out(g + 'fn f(x) effect\n  if x > 9\n    return 1\n  end if\n  show "late"\nend f\nf(p)'))
         self.assertIn("done\n", self.out(g + 'for i in [1, 2]\n  if p > 9\n    break\n  end if\nend for\nshow "done"'))
+
+    def test_nothing_is_allowed_until_the_user_says_so(self):
+        there = lambda name: os.path.exists(os.path.join(self.tmp.name, name))
+        for src, what in (('write("a.txt", "x")', "writing `a.txt`"), ('run(["touch", "a.txt"])', "running `touch a.txt`"), ('show python("os.getcwd")()', "Python's `os.getcwd`"),
+                          ('let w = write\nw("a.txt", "x")', "writing a file"), ('show ["a.txt"] |> map(p -> write(p, "x"))', "writing a file")):
+            self.fails('show "ran"\n' + src, what, code=2)
+        self.assertFalse(there("a.txt"))
+        self.out('fn never() effect\n  write("a.txt", "x")\nend never\nshow python("math.sqrt")(4)')
+        self.assertIn("before the file name", self.go('write("a.txt", "x")', "--allow-all").stderr + ground("run", os.path.join(self.tmp.name, "p.gnd"), "--allow-all").stderr)
+
+    def test_permissions_hold_while_running(self):
+        os.makedirs(os.path.join(self.tmp.name, "out"))
+        os.symlink(self.tmp.name, os.path.join(self.tmp.name, "out", "up"))
+        def go(option, src):
+            return self.go(src, verb=["run", *option])
+        write = 'let p = "{}"\nlet r = (try write(p, "x")) ?? none\nshow "went on"'
+        for path in ("b.txt", "out/../b.txt", "out/up/b.txt", os.path.join(self.tmp.name, "b.txt"), "outer/b.txt"):
+            for guess in ("", 'let g = guess 1 because "x"\n'):
+                r = go(["--allow-write=out"], guess + write.format(path))
+                self.assertEqual((r.returncode, r.stdout), (1, ""), path)
+                self.assertIn("permission", r.stderr)
+        self.assertEqual(go(["--allow-write=out"], write.format("out/new/b.txt")).returncode, 0)
+        self.assertEqual(go(["--allow-write=b.txt"], write.format("b.txt")).returncode, 0)
+        self.assertEqual(go(["--allow-write="], "show 1").returncode, 2)
+        cmd = 'let c = "{}"\nshow run([c, "{}"]).code'
+        self.assertEqual(go(["--allow-run=echo hi"], cmd.format("echo", "hi")).stdout, "0\n")
+        for option, a, b in (("echo hi", "echo", "no"), ("echo", "./echo", "hi"), ("echo", "echo2", "hi")):
+            self.assertIn("permission", go([f"--allow-run={option}"], cmd.format(a, b)).stderr)
+        py = 'let n = "{}"\nshow kind(python(n))'
+        self.assertEqual(go(["--allow-python=json"], py.format("json.dumps")).stdout, "function\n")
+        for name in ("json.codecs.open", "json.dumps.__globals__", "jsonx.y", "os.system", "math.__loader__"):
+            self.assertIn("permission", go(["--allow-python=json"], py.format(name)).stderr, name)
+        self.assertIn("permission", go(["--allow-read=out"], 'let p = "p.gnd"\nshow read(p)').stderr)
+        self.assertEqual(go(["--allow-read=out"], 'show len(files("*.gnd"))').returncode, 2)
+
+    def test_needs(self):
+        r = json.loads(self.go('fn save(p) effect\n  write(p, "x")\nend save\nsave("a")\nshow run(["git", "log"]).out\nshow read("b")', verb=["needs", "--json"]).stdout)
+        self.assertEqual([(n["kind"], n["what"]) for n in r["needs"]], [("write", "decided while running"), ("run", "git log"), ("read", "b")])
+        self.assertEqual(r["options"], ["--allow-write=FOLDER", "--allow-run=git"])
 
     def test_command_line(self):
         self.assertEqual(ground("-c", "show 1 + 1").stdout, "2\n")
@@ -168,6 +207,7 @@ class Language(unittest.TestCase):
         out, sys.stdout = sys.stdout, io.StringIO()
         try:
             self.assertEqual(fuzz.main(400, 50000), 0, sys.stdout.getvalue()[-3000:])
+            self.assertEqual(fuzz.speed(400, 50000), 0, sys.stdout.getvalue()[-3000:])
             self.assertEqual(fuzz.leaks(400, 50000), 0, sys.stdout.getvalue()[-3000:])
         finally:
             sys.stdout = out
