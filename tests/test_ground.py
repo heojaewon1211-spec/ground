@@ -1,0 +1,180 @@
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
+import fuzz  # noqa: E402
+from groundlang import builtin, format  # noqa: E402
+from groundlang.syntax import KEYWORDS  # noqa: E402
+
+
+def ground(*args, cwd=None, stdin=""):
+    return subprocess.run([sys.executable, "-m", "groundlang", *args], cwd=cwd, env={**os.environ, "PYTHONPATH": ROOT, "PYTHONIOENCODING": "utf-8"}, input=stdin, capture_output=True, text=True, encoding="utf-8")
+
+
+class Language(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def go(self, src, *args, verb="run"):
+        path = os.path.join(self.tmp.name, "p.gnd")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(src)
+        return ground(*([verb] if isinstance(verb, str) else verb), path, *args, cwd=self.tmp.name)
+
+    def out(self, src, *args):
+        r = self.go(src, *args)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def fails(self, src, *needles, code=None):
+        r = self.go(src)
+        self.assertIn(r.returncode, [code] if code else [1, 2], r.stdout + r.stderr)
+        for n in needles:
+            self.assertIn(n, r.stderr)
+
+    def test_values_and_control_flow(self):
+        self.assertEqual(self.out('var n = 0\nfor i, x in ["a", "b"]\n  n = n + i\nend for\nwhile n < 5 upto 9\n  n = n + 1\nend while\nshow n'), "5\n")
+        self.assertEqual(self.out('show [1, 2, 3]\n  |> filter(x -> x > 1)\n  |> map(x -> x * 2)\n  |> join(",")'), "4,6\n")
+        self.assertEqual(self.out('show 2 + 3 * 4 - 1\nshow not 1 == 2 and "a" not in ["b"]'), "13\ntrue\n")
+        self.assertEqual(self.out('show "in {1 + 1} \\{x\\} {} {"'), "in 2 {x} {} {\n")
+
+    def test_lambda_captures_values(self):
+        self.assertEqual(self.out("let fs = []\nfor i in range(3)\n  push(fs, x -> x + i)\nend for\nshow map(fs, f -> f(10))"), "10\n11\n12\n")
+
+    def test_failures_are_loud_and_handled_only_on_purpose(self):
+        self.fails("let m = {port: 1}\nshow m.prt", "no key 'prt'", "did you mean `port`")
+        self.assertEqual(self.out('let m = {a: 1}\nshow m.b ?? 7\nlet r = try read("nope")\nshow r.ok'), "7\nfalse\n")
+        self.fails('show ("a" == 1) ?? true', "comparing text with number")
+
+    def test_no_truthiness_no_endless_loop_no_endless_recursion(self):
+        self.fails("let xs = [1]\nif xs\nend if", "len(x) > 0")
+        self.fails("while true upto 10\n  let x = 1\nend while", "limit of 10")
+        self.fails("fn f(x)\n  example f(1) is 1\n  return f(x)\nend f\nshow f(1)", "calls itself")
+        self.fails("fn f(x)\n  example f(1) is 1\n  return f(x)\nend f\nlet g = guess 1 because \"x\"\nshow f(g)", "calls itself")
+
+    def test_static_check_reports_everything_and_runs_nothing(self):
+        self.fails('show "ran"\nfn f(x)\n  let y = lenn(x)\n  y = 2\n  show y\n  return y\nend f\nf(1, 2)',
+                   "no-example", "did you mean `len`", "constant", "is an effect", "takes 1 argument", "nothing was run", code=2)
+        self.assertNotIn("ran\n", self.go('show "ran"\nshow nope').stdout)
+
+    def test_wrong_end_label(self):
+        self.fails("if true\n  let a = 1\nend for", "end if")
+
+    def test_examples(self):
+        r = self.go('fn f(x)\n  example f(1) is 2\n  example f("a") fails\n  return number(x) + 2\nend f', verb="test")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("got 3, expected 2", r.stdout)
+        self.assertIn("1 example(s) passed, 1 failed", r.stdout)
+
+    def test_weak_examples_are_found(self):
+        weak = "fn big(n)\n  example big(50) is true\n  return n > 10\nend big"
+        r = self.go(weak, verb=["test", "--strong"])
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("`>` became `>=`", r.stdout)
+        strong = weak.replace("  return", "  example big(10) is false\n  example big(11) is true\n  return")
+        self.assertEqual(self.go(strong, verb=["test", "--strong"]).returncode, 0)
+
+    def test_guess_follows_values(self):
+        src = 'fn twice(x)\n  example twice(1) is 2\n  return x * 2\nend twice\nlet p = guess 10 because "unsure"\n'
+        for use in ("show twice(p)", 'show "{p}"', "show [p]", "show len([p, 1])", "let m = {a: p}\nshow m.a", "show map([1], x -> x + p)",
+                    'if p > 1\n  show "x"\nend if', "var z = 1\nif p > 1\n  z = 2\nend if\nshow z", "for i in range(p)\n  show i\nend for", 'show if p > 1 then 1 else 2'):
+            self.assertIn("[guess 1]", self.out(src + use).split("\n\n")[0], use)
+        self.assertNotIn("[guess", self.out(src + "show 5"))
+        self.assertNotIn("[guess", self.out(src + 'show settle p by "conf says 10"'))
+        self.fails(src + 'show settle p by ""', "evidence")
+        self.assertEqual(self.go(src + "show p", verb=["run", "--strict"]).returncode, 3)
+
+    def test_show_admits_what_it_cut(self):
+        self.assertIn("997 of 1000 lines not shown", self.out("show range(1000) upto 3"))
+
+    def test_use_shares_functions_and_constants(self):
+        with open(os.path.join(self.tmp.name, "lib.gnd"), "w") as f:
+            f.write("let K = 4\nfn k(x)\n  example k(1) is 5\n  return x + K\nend k")
+        self.assertEqual(self.out('use "lib.gnd"\nshow k(1) + K'), "9\n")
+
+    def test_python_bridge(self):
+        self.assertEqual(self.out('show python("math.sqrt")(16)\nshow python("math.sqrt")(-1) ?? "bad"'), "4.0\nbad\n")
+
+    def test_habits_from_other_languages(self):
+        self.assertEqual(self.out('var n = 1\nn += 2\nn *= 5\nshow n\nshow " A ".trim().lower()\nshow [1, 2, 3, 4][1:3]\nshow "abc"[:2]\nshow [1, 2, 3][-1]'), "15\na\n2\n3\nab\n3\n")
+        for wrong, right in (('print("x")', "`show x`"), ("let a = None", "`none`"), ("let s = [1]\ns.append(2)", "`push(list, x)`"), ("def f(x)", "`fn name(...)`"),
+                             ("let a = 1 if true else 2", "if c then a else b"), ("fn f(x: str)\nend f", "`text`"), ("fn f(x)\n  example f(1) is 1\n  x + 1\nend f", "`return ...`")):
+            self.fails(wrong, right, code=2)
+
+    def test_variables_may_be_called_like_built_ins(self):
+        self.assertEqual(self.out('let lines = lines("b\\na")\nshow lines |> sort(text -> text)\nfn f(lines, map = 2)\n  example f(["a"], map: 3) is 4\n  return len(lines) + map\nend f\nshow f(lines)'), "a\nb\n4\n")
+
+    def test_defaults_named_arguments_and_kinds(self):
+        fn = "fn f(a: number, b: [text] = [], c: text? = none) -> text\n  example f(1) is \"1 0 none\"\n  push(b, \"x\")\n  return \"{a} {len(b) - 1} {c}\"\nend f\n"
+        self.assertEqual(self.out(fn + 'show f(1)\nshow f(1)\nshow f(2, c: "z")'), "1 0 none\n1 0 none\n2 0 z\n")
+        self.fails(fn + 'show f("a")', "`a` must be number, got text", code=2)
+        self.fails(fn + "show f(1, [2])", "[text], got a list holding number", code=1)
+        self.fails(fn + "show f(1, d: 2)", "no parameter `d`", code=2)
+        self.fails(fn + "show f()", "needs `a`", code=2)
+
+    def test_mistakes_with_kinds_are_found_before_running(self):
+        self.fails('show "ran"\nshow "1" + 2\nif "a"\nend if\nshow len(3)\nshow "a" matches \'(\'', "cannot compute text + number", "true or false, got text", "argument 1 must be text, list or map", "bad regular expression", code=2)
+
+    def test_guess_reaches_files_and_later_lines(self):
+        g = 'let p = guess 5 because "unsure"\n'
+        self.assertIn("unsure", self.out(g + 'write("a.txt", "{p}")'))
+        r = self.go(g + 'write("b.txt", "{p}")', verb=["run", "--strict"])
+        self.assertEqual(r.returncode, 1)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "b.txt")))
+        self.assertIn("1  [guess 1]", self.out(g + "var z = 1\nif p > 9\n  z = 2\nend if\nshow z"))
+        self.assertIn("late  [guess 1]", self.out(g + 'fn f(x) effect\n  if x > 9\n    return 1\n  end if\n  show "late"\nend f\nf(p)'))
+        self.assertIn("done\n", self.out(g + 'for i in [1, 2]\n  if p > 9\n    break\n  end if\nend for\nshow "done"'))
+
+    def test_command_line(self):
+        self.assertEqual(ground("-c", "show 1 + 1").stdout, "2\n")
+        self.assertEqual(json.loads(self.go("show x", verb=["check", "--json"]).stdout)[0]["code"], "undefined")
+        self.assertIn("Ground", ground().stdout)
+        self.assertEqual(ground("run", "nope.gnd").returncode, 2)
+        self.assertEqual(ground("bogus").returncode, 2)
+        r = ground("repl", stdin="let a = 3\na + 1\nfn f(x)\n  example f(1) is 2\n  return x + 1\nend f\nf(a)\nshow zz\n1 / 0\na\n")
+        for part in ("> 4", "`zz` is not defined", "division by zero", "> 3"):
+            self.assertIn(part, r.stdout)
+
+    def test_fmt(self):
+        messy = 'fn f(x)\nexample f(1) is [\n1,\n2\n]\nif x > 1   # note\nreturn [3]\nelse\nreturn [x, 2]\nend if\nend f\n\n\n\nshow f(1)\n|> len()\nshow "a\n   b"'
+        neat = format.tidy(messy)
+        self.assertEqual(neat, 'fn f(x)\n  example f(1) is [\n    1,\n    2\n  ]\n  if x > 1   # note\n    return [3]\n  else\n    return [x, 2]\n  end if\nend f\n\nshow f(1)\n  |> len()\nshow "a\n   b"\n')
+        self.assertEqual(format.tidy(neat), neat)
+
+    def test_both_engines_agree_and_no_guess_leaks(self):
+        out, sys.stdout = sys.stdout, io.StringIO()
+        try:
+            self.assertEqual(fuzz.main(400, 50000), 0, sys.stdout.getvalue()[-3000:])
+            self.assertEqual(fuzz.leaks(400, 50000), 0, sys.stdout.getvalue()[-3000:])
+        finally:
+            sys.stdout = out
+
+    def test_guide_and_readme_match_the_language(self):
+        with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
+            readme = f.read()
+        guide = ground("guide").stdout
+        for name in list(builtin.PURE) + list(builtin.EFFECT):
+            self.assertRegex(readme, rf"\b{name}\b")
+            self.assertRegex(guide, rf"\b{name}\b")
+        for word in KEYWORDS - {"true", "false"}:
+            self.assertRegex(readme, rf"`[^`]*\b{word}\b")
+        with open(os.path.join(self.tmp.name, "lib.gnd"), "w") as f:
+            f.write("let unused_constant = 1")
+        block = guide.split("```")[1]
+        self.assertEqual(self.go(block).returncode, 0, self.go(block).stderr)
+        self.assertEqual(self.go(block, verb="test").returncode, 0)
+
+    def test_grammar_pages_are_up_to_date(self):
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "tests", "build_docs.py"), "--check"], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

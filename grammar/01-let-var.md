@@ -12,13 +12,27 @@
 let name = "민수"
 var count = 0
 count = count + 1
+count += 10
 show "{name}: {count}"
 ```
 
 출력
 
 ```
-민수: 1
+민수: 11
+```
+
+내장 함수와 같은 이름도 쓸 수 있습니다. 괄호를 붙이면 함수, 안 붙이면 내 값입니다.
+
+```
+let lines = lines("가\n나")
+show len(lines)
+```
+
+출력
+
+```
+2
 ```
 
 `let`을 바꾸려고 하면 실행 전에 막고 고치는 법을 알려줍니다.
@@ -28,7 +42,7 @@ let a = 1
 a = 2
 ```
 
-출력 (오류)
+출력 (문제를 알림)
 
 ```
 a.gnd:2: constant: `a` cannot change: it was made with `let`, `for` or as a parameter

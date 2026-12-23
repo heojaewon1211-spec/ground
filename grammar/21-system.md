@@ -25,4 +25,4 @@ show "코드 {r.code}: {trim(r.out)}"
 
 ---
 
-[← 이전: 파일 나누기](18-use.md) | [목차](../README.md#문법-하나씩-보기) | [다음: Python 부르기 →](20-python.md)
+[← 이전: 파일 나누기](20-use.md) | [목차](../README.md#문법-하나씩-보기) | [다음: Python 부르기 →](22-python.md)

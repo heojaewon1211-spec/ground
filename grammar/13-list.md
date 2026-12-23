@@ -13,9 +13,9 @@ let xs = [5, 3, 8]
 push(xs, 1)
 show xs[0]
 show xs[-1]
+show text(xs[1:3])
 show len(xs)
 show text(sort(xs))
-show text(slice(xs, 1, 3))
 show 8 in xs
 ```
 
@@ -24,12 +24,12 @@ show 8 in xs
 ```
 5
 1
+[3, 8]
 4
 [1, 3, 5, 8]
-[3, 8]
 true
 ```
 
 ---
 
-[← 이전: 이어 넘기기](11-pipe.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 맵 →](13-map.md)
+[← 이전: 점으로 부르기](12-dot.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 맵 →](14-map.md)

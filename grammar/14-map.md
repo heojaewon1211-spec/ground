@@ -34,7 +34,7 @@ let p = {name: "민수"}
 show p.nmae
 ```
 
-출력 (오류)
+출력 (문제를 알림)
 
 ```
 a.gnd:2: failure: the map has no key 'nmae'; it has: name
@@ -45,4 +45,4 @@ a.gnd:2: failure: the map has no key 'nmae'; it has: name
 
 ---
 
-[← 이전: 목록](12-list.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 실패 처리 →](14-failure.md)
+[← 이전: 목록](13-list.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 실패 처리 →](15-failure.md)

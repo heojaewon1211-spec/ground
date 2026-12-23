@@ -1,0 +1,146 @@
+"""Builds README.md and grammar/ by running every example. --check only compares.
+Usage: python3 tests/build_docs.py [--check]"""
+import os
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FILES = {}
+
+
+def ground(cwd, *args):
+    r = subprocess.run([sys.executable, "-m", "groundlang", *args], cwd=cwd, env={**os.environ, "PYTHONPATH": ROOT}, capture_output=True, text=True, encoding="utf-8")
+    return r.returncode, (r.stdout + r.stderr).rstrip()
+
+
+P = []
+
+
+def page(slug, title, what, where, *parts):
+    """Each part is (heading, code, command)."""
+    P.append((slug, title, what, where, parts))
+
+
+page('let-var','값 만들기: `let`, `var`','`let`은 바꿀 수 없는 값, `var`는 바꿀 수 있는 값을 만듭니다.','대부분은 `let`을 씁니다. 개수를 세거나 합계를 쌓을 때만 `var`를 씁니다.',
+('기본 사용','let name = "민수"\nvar count = 0\ncount = count + 1\ncount += 10\nshow "{name}: {count}"','run'),
+('내장 함수와 같은 이름도 쓸 수 있습니다. 괄호를 붙이면 함수, 안 붙이면 내 값입니다.','let lines = lines("가\\n나")\nshow len(lines)','run'),
+('`let`을 바꾸려고 하면 실행 전에 막고 고치는 법을 알려줍니다.','let a = 1\na = 2','run'))
+page('types','값의 종류','숫자, 글자, 참/거짓, 없음, 목록, 맵이 있습니다. `kind(x)`로 종류를 확인합니다.','다른 종류끼리는 비교하거나 더할 수 없습니다. 조용히 틀린 결과가 나오는 일을 막기 위해서입니다.',
+('종류 확인','show kind(3)\nshow kind("글자")\nshow kind(true)\nshow kind(none)\nshow kind([1, 2])\nshow kind({a: 1})','run'),
+('다른 종류를 비교하면 실행 전에 알려줍니다.','show "1" == 1','run'),
+('글자를 숫자로 바꾸려면 `number`를 씁니다.','show number("1") == 1','run'))
+page('text','글자: `"..."`, `\'...\'`','큰따옴표 안의 `{ }`에는 식을 넣을 수 있습니다. 작은따옴표는 적힌 그대로의 글자입니다.','출력 문장은 큰따옴표로, 정규식은 작은따옴표로 씁니다.',
+('식 넣기','let n = 3\nshow "사과 {n}개, 두 배는 {n * 2}개"','run'),
+('중괄호를 그대로 쓰려면 `\\{`로 적습니다. `{}`와 작은따옴표 안의 중괄호는 그대로 글자입니다.','show "\\{그대로\\}"\nshow \'{그대로}\'\nshow "{}"','run'))
+page('show','출력: `show`, `upto`','값을 화면에 출력합니다. 목록은 한 줄에 하나씩 나옵니다.','`upto`로 줄 수를 제한하면 몇 줄이 생략됐는지 반드시 표시합니다. 적지 않으면 200줄까지 나옵니다.',
+('줄 수 제한','show "시작"\nshow range(100) upto 3','run'))
+page('if','조건: `if`, `elif`, `else`','조건에 따라 다른 일을 합니다. `end if`로 닫습니다.','조건은 반드시 참이나 거짓이어야 합니다. 목록이 비었는지는 `len(xs) > 0`처럼 분명하게 적습니다.',
+('여러 갈래','let score = 75\nif score >= 90\n  show "A"\nelif score >= 70\n  show "B"\nelse\n  show "C"\nend if','run'),
+('값을 고를 때는 한 줄짜리 `if ... then ... else ...`를 씁니다.','let n = -5\nlet s = if n > 0 then "양수" else "양수 아님"\nshow s','run'),
+('참/거짓이 아니면 실행 전에 알려줍니다.','let xs = [1]\nif xs\n  show "있음"\nend if','run'))
+page('for','반복: `for`','목록이나 맵을 하나씩 돌면서 반복합니다. `end for`로 닫습니다.','목록에 이름을 두 개 쓰면 순서와 값, 맵에 쓰면 키와 값을 받습니다.',
+('목록과 맵','for x in ["가", "나"]\n  show x\nend for\nfor i, x in ["가", "나"]\n  show "{i}번: {x}"\nend for\nfor name, age in {민수: 10, 지우: 12}\n  show "{name} {age}살"\nend for','run'),
+('`continue`는 이번 차례를 건너뛰고, `break`는 반복을 끝냅니다.','for n in range(10)\n  if n == 1\n    continue\n  end if\n  if n == 4\n    break\n  end if\n  show n\nend for','run'))
+page('while','제한이 있는 반복: `while`, `upto`','조건이 참인 동안 반복합니다. 최대 횟수를 `upto`로 꼭 적어야 합니다.','끝나지 않는 반복을 막습니다. 한도를 넘으면 조용히 끝나지 않고 오류로 알립니다.',
+('기본 사용','var n = 1\nwhile n < 50 upto 100\n  n = n * 2\nend while\nshow n','run'),
+('한도를 넘은 경우','var n = 1\nwhile n > 0 upto 5\n  n = n + 1\nend while','run'))
+page('fn','함수: `fn`, `example`, `return`','함수를 만듭니다. `end 함수이름`으로 닫습니다. 계산만 하는 함수에는 `example`이 하나 이상 있어야 합니다.','`example`은 설명서이면서 테스트입니다. `ground test 파일.gnd`로 모두 실행합니다. 실패해야 하는 경우는 `fails`로 적습니다.',
+('함수와 예제','fn add(a, b)\n  example add(1, 2) is 3\n  example add("가", "나") is "가나"\n  return a + b\nend add\n\nshow add(10, 20)','run'),
+('테스트 실행. 둘째 예제는 일부러 틀리게 적었습니다.','fn half(n)\n  example half(4) is 2.0\n  example half(6) is 2.0\n  example number("글자") fails\n  return n / 2\nend half','test'),
+('인자의 종류와 기본값을 적을 수 있고, 부를 때 이름을 붙일 수 있습니다.','fn price(won: number, tax: number = 0, unit: text = "원") -> text\n  example price(100) is "100원"\n  return "{won + tax}{unit}"\nend price\n\nshow price(1000)\nshow price(1000, unit: " KRW", tax: 100)','run'),
+('종류가 틀리면 실행 전에 알려줍니다.','fn double(n: number)\n  example double(2) is 4\n  return n * 2\nend double\n\nshow double("2")','run'),
+('`test --strong`은 코드를 조금씩 망가뜨려 보고, 예제가 못 알아채는 실수를 찾아줍니다.','fn adult(age)\n  example adult(30) is true\n  return age > 18\nend adult','test --strong'),
+('예제가 없으면 실행되지 않습니다.','fn add(a, b)\n  return a + b\nend add\nshow add(1, 2)','run'))
+page('effect','부작용 표시: `effect`','파일, 명령, 출력을 다루는 함수에는 `effect`를 붙입니다.','함수 첫 줄만 봐도 바깥을 건드리는지 알 수 있습니다. `effect` 함수에는 예제를 쓰지 않으므로, 계산은 따로 떼어 예제가 있는 함수로 만드는 것이 좋습니다.',
+('기본 사용','fn greet(name) effect\n  show "안녕, {name}"\nend greet\n\ngreet("민수")','run'),
+('표시 없이 출력하면 막습니다.','fn greet(name)\n  example greet("a") is none\n  show name\nend greet','run'))
+page('lambda','짧은 함수: `->`','이름 없는 한 줄짜리 함수입니다.','`map`, `filter`, `sort` 같은 함수에 넘길 때 씁니다.',
+('기본 사용','show map([1, 2, 3], x -> x * 10)\nshow filter([1, 2, 3], x -> x > 1)\nlet add = (a, b) -> a + b\nshow add(2, 3)','run'))
+page('pipe','이어 넘기기: `|>`','왼쪽 값을 오른쪽 함수의 첫째 인자로 넘깁니다. `x |> f(a)`는 `f(x, a)`와 같습니다.','여러 단계를 읽는 순서대로 적을 때 씁니다. 줄을 바꿔 이어 써도 됩니다.',
+('기본 사용','let result = [3, 1, 2, 3]\n  |> unique()\n  |> sort()\n  |> map(x -> x * 10)\n  |> join(", ")\nshow result','run'))
+page('dot','점으로 부르기: `x.f()`','`x.f(a)`는 `f(x, a)`와 같습니다.','다른 언어에서 쓰던 습관대로 적어도 됩니다. 짧게 이어 부를 때 편합니다.',
+('기본 사용','show "  Hello ".trim().lower()\nshow [3, 1, 2].sort().len()','run'),
+('맵에서는 괄호가 없으면 항목을 읽습니다.','let p = {name: "민수"}\nshow p.name\nshow p.len()','run'))
+page('list','목록: `[ ]`','값을 순서대로 담습니다. 번호는 0부터이고 `-1`은 마지막입니다.','여러 값을 모으고 고르고 정렬할 때 씁니다. `push`는 목록 자체를 바꾸고, 나머지 함수는 새 목록을 돌려줍니다.',
+('기본 사용','let xs = [5, 3, 8]\npush(xs, 1)\nshow xs[0]\nshow xs[-1]\nshow text(xs[1:3])\nshow len(xs)\nshow text(sort(xs))\nshow 8 in xs','run'))
+page('map','맵: `{ }`','이름을 붙여 값을 담습니다.','설정이나 사람 정보처럼 항목이 여러 개인 값을 다룰 때 씁니다. 없는 이름을 읽으면 멈추고 비슷한 이름을 알려줍니다.',
+('기본 사용','let p = {name: "민수", age: 10}\np.age = 11\np["사는 곳"] = "서울"\nshow p.name\nshow p["사는 곳"]\nshow text(keys(p))\nshow has(p, "phone")','run'),
+('이름을 잘못 적은 경우','let p = {name: "민수"}\nshow p.nmae','run'))
+page('failure','실패 처리: `??`, `try`, `require`','없는 파일이나 없는 키는 "실패"이고, 처리하지 않으면 프로그램이 멈춥니다.','`??`는 대신 쓸 값이 있을 때, `try`는 실패 이유를 보고 싶을 때, `require`는 조건이 맞는지 스스로 확인할 때 씁니다. 종류를 잘못 쓴 버그는 `??`로도 숨길 수 없습니다.',
+('대신 쓸 값','show read("없는파일.txt") ?? "기본 내용"','run'),
+('실패 이유 보기','let r = try number("abc")\nshow r.ok\nshow r.reason','run'),
+('조건 확인','let age = -3\nrequire age >= 0, "나이는 0 이상이어야 함"','run'))
+page('guess','추측 표시: `guess`, `because`','확인하지 않은 값이라는 표시를 붙입니다. 이유를 꼭 적어야 합니다.','Ground의 핵심 기능입니다. 추측으로 계산한 값에도 표시가 따라가서, 결과를 읽는 사람이 무엇을 믿으면 안 되는지 알 수 있습니다. `run --strict`로 실행하면 추측이 섞인 결과를 종료 코드 3으로 알리고, 추측 값을 파일에 쓰는 것은 거부합니다.',
+('표시가 계산을 따라감','let rate = guess 1400 because "오늘 환율을 확인하지 않음"\nlet price = 20 * rate\nshow "가격: {price}원"\nshow "배송비: 3000원"','run'))
+page('guess-flow','추측이 따라가는 범위','추측으로 갈라진 조건, 반복, 파일 저장까지 표시가 따라갑니다.','추측 때문에 결과가 달라질 수 있는 곳을 놓치지 않기 위해서입니다. 한 가지 예외가 있습니다. 이름이 두 개인 목록을 추측에 따라 바꾸면, 그때 쓴 이름에만 표시가 붙습니다.',
+('선택되지 않은 가지의 값에도 표시가 붙습니다. 추측이 달랐다면 바뀌었을 값이기 때문입니다.','let members = guess 5 because "인원 미확정"\nvar room = "작은 방"\nif members > 10\n  room = "큰 방"\nend if\nshow room','run'),
+('파일에 저장한 추측도 알려줍니다.','let members = guess 5 because "인원 미확정"\nwrite("plan.txt", "{members}명")\nshow "저장함"','run'))
+page('settle','추측 확정: `settle`, `by`','증거를 대고 추측 표시를 없앱니다.','값을 실제로 확인한 뒤에 씁니다. 증거가 비어 있으면 거부합니다. 증거가 맞는 내용인지까지 판단하지는 못합니다.',
+('기본 사용','let rate = guess 1400 because "확인 전"\nlet checked = settle rate by "은행 고시 환율 1400원"\nshow 20 * checked','run'),
+('증거가 없으면','let rate = guess 1400 because "확인 전"\nshow settle rate by ""','run'))
+page('operators','연산자','계산, 비교, 논리 연산자입니다.','`and`, `or`, `not`은 글자로 씁니다. `n += 1`처럼 줄여 쓸 수 있습니다. 비교는 이어 쓸 수 없어서 `1 < x and x < 5`처럼 적습니다.',
+('계산과 비교','show 7 + 2 * 3\nshow 7 / 2\nshow 7 // 2\nshow 7 % 2\nshow 3 != 4\nshow 1 < 2 and not false\nshow "a" not in ["b"]','run'),
+('`matches`는 정규식과 맞는지 봅니다.','show "file12.txt" matches \'\\d+\'\nshow find(\'\\d+\', "file12.txt").text','run'))
+page('use','파일 나누기: `use`','옆에 있는 다른 `.gnd` 파일의 함수와 `let` 값을 가져옵니다.','여러 프로그램이 같은 함수를 쓸 때 씁니다. 아래 예는 같은 폴더에 `lib.gnd`가 있을 때입니다.',
+('`lib.gnd`를 가져와 쓰기','use "lib.gnd"\nshow double(LIMIT)','run'))
+page('system','파일과 명령: `read`, `write`, `run`','파일을 읽고 쓰고, 다른 프로그램을 실행합니다.','자동화 스크립트에 씁니다. `run`은 명령을 목록으로 받아 셸을 거치지 않으므로, 이름에 공백이나 특수문자가 있어도 안전합니다.',
+('기본 사용','write("memo.txt", "첫 줄\\n둘째 줄")\nshow lines(read("memo.txt"))\nlet r = run(["echo", "안녕"])\nshow "코드 {r.code}: {trim(r.out)}"','run'))
+page('python','Python 부르기: `python`','Python에 있는 함수를 그대로 부릅니다.','Ground에 없는 기능이나 빠른 계산이 필요할 때 씁니다. 글자, 숫자, 목록, 맵을 돌려주는 함수만 됩니다.',
+('기본 사용','show python("math.sqrt")(16)\nshow python("statistics.mean")([1, 2, 6])','run'))
+page('other-words','다른 언어의 말을 썼을 때','`print`, `None`, `append`처럼 다른 언어에서 쓰는 말을 쓰면, Ground에서는 어떻게 적는지 알려줍니다.','AI가 틀려도 한 번에 고칠 수 있게 하려는 기능입니다. 문제는 처음 하나만이 아니라 모두 보여줍니다.',
+('한꺼번에 알려줍니다.','let xs = [1]\nxs.append(2)\nprint(xs)\nshow None','run'))
+page('comment','주석: `#`','`#` 뒤는 실행하지 않습니다.','코드만 봐서는 알 수 없는 이유를 적을 때 씁니다.',
+('기본 사용','# 이 줄은 실행되지 않음\nshow "실행됨"  # 줄 끝에도 쓸 수 있음','run'))
+
+LIB = 'let LIMIT = 21\n\nfn double(n)\n  example double(2) is 4\n  return n * 2\nend double\n'
+
+
+def output(code, mode="run"):
+    with tempfile.TemporaryDirectory() as t:
+        for name, body in (("lib.gnd", LIB), ("a.gnd", code + "\n")):
+            with open(os.path.join(t, name), "w", encoding="utf-8") as f:
+                f.write(body)
+        return ground(t, *mode.split(), "a.gnd")
+
+
+names = [f"{i:02d}-{p[0]}.md" for i, p in enumerate(P, 1)]
+short = [p[1].split(":")[0] for p in P]
+for i, (slug, title, what, when, parts) in enumerate(P):
+    o = [f"# {title}", "", what, "", "## 언제 쓰나", "", when, ""]
+    if slug == "use":
+        o += ["`lib.gnd`", "", "```", LIB.strip(), "```", ""]
+    for heading, code, mode in parts:
+        status, out = output(code, mode)
+        plain = heading.endswith("다.")
+        o += [heading if plain else f"## {heading}", "", "```", code, "```", "", "출력" if status == 0 else "출력 (문제를 알림)", "", "```", out, "```", ""]
+    nav = ([f"[← 이전: {short[i - 1]}]({names[i - 1]})"] if i else []) + ["[목차](../README.md#문법-하나씩-보기)"]
+    nav += [f"[다음: {short[i + 1]} →]({names[i + 1]})"] if i + 1 < len(P) else []
+    FILES["grammar/" + names[i]] = "\n".join(o + ["---", "", " | ".join(nav), ""])
+
+rows = "\n".join(f"| {i} | [{p[1]}](grammar/{n}) | {p[2].split('. ')[0].rstrip('.')} |".replace("|>", "\\|>") for i, (p, n) in enumerate(zip(P, names), 1))
+with open(os.path.join(ROOT, "tests", "README.template.md"), encoding="utf-8") as f:
+    FILES["README.md"] = f.read().replace("@ROWS@", rows)
+
+stale = []
+for path, body in FILES.items():
+    full = os.path.join(ROOT, path)
+    try:
+        with open(full, encoding="utf-8") as f:
+            same = f.read() == body
+    except OSError:
+        same = False
+    if not same:
+        stale.append(path)
+        if "--check" not in sys.argv:
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            with open(full, "w", encoding="utf-8") as f:
+                f.write(body)
+folder = os.path.join(ROOT, "grammar")
+for name in os.listdir(folder):
+    if "grammar/" + name not in FILES:
+        stale.append("grammar/" + name)
+        if "--check" not in sys.argv:
+            os.remove(os.path.join(folder, name))
+print("\n".join(stale) or "up to date")
+sys.exit(1 if stale and "--check" in sys.argv else 0)

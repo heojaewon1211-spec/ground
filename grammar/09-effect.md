@@ -22,7 +22,7 @@ greet("민수")
 안녕, 민수
 ```
 
-## 표시 없이 출력하면 막습니다.
+표시 없이 출력하면 막습니다.
 
 ```
 fn greet(name)
@@ -31,7 +31,7 @@ fn greet(name)
 end greet
 ```
 
-출력 (오류)
+출력 (문제를 알림)
 
 ```
 a.gnd:3: effect: `show` is an effect, but `greet` is pure

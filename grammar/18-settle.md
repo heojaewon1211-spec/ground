@@ -27,7 +27,7 @@ let rate = guess 1400 because "확인 전"
 show settle rate by ""
 ```
 
-출력 (오류)
+출력 (문제를 알림)
 
 ```
 a.gnd:2: failure: the evidence for `settle` is empty
@@ -37,4 +37,4 @@ a.gnd:2: failure: the evidence for `settle` is empty
 
 ---
 
-[← 이전: 추측 표시](15-guess.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 연산자 →](17-operators.md)
+[← 이전: 추측이 따라가는 범위](17-guess-flow.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 연산자 →](19-operators.md)

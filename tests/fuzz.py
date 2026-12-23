@@ -1,0 +1,160 @@
+"""Random programs: both engines must agree, and no guess may lose its mark. Usage: python -m tests.fuzz [COUNT] [SEED]"""
+import contextlib
+import io
+import os
+import random
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from groundlang import cli  # noqa: E402
+from groundlang.check import UNITS  # noqa: E402
+
+# hide() keeps the checker from knowing the kind, so mistakes survive until the program runs.
+HEAD = """fn hide(x)
+  example hide(1) is 1
+  return x
+end hide
+fn add(a, b = 2)
+  example add(1) is 3
+  return a + b
+end add
+fn both(x: number, y: [number] = [1]) -> number
+  example both(1) is 2
+  return x + len(y)
+end both
+fn down(n)
+  example down(0) is 0
+  if n <= 0
+    return n
+  end if
+  return down(n - 1) + 1
+end down
+let table = {a: 1, b: "two", c: [1, 2, 3], d: none}
+"""
+
+
+class Gen:
+    def __init__(self, seed):
+        self.r = random.Random(seed)
+        self.n = 0
+
+    def atom(self, names):
+        r = self.r
+        return r.choice(names) if names and r.random() < 0.4 else (lambda x: f"hide({x})" if r.random() < 0.8 else x)(self.literal())
+
+    def literal(self):
+        r = self.r
+        return r.choice([str(r.randint(-3, 9)), '"' + r.choice(["", "a", "b7", "x y"]) + '"', "true", "false", "none", "[1, 2]", "[]", "2.5", "{a: 1}", "table", "[3, 1, 2]", '"a"', "1", "2"])
+
+    def expr(self, names, depth=0):
+        r = self.r
+        if depth > 3 or r.random() < 0.25:
+            return self.atom(names)
+        e = lambda: self.expr(names, depth + 1)
+        self.n += 1
+        p = r.choice([f"p{self.n}", f"p{self.n}", "text", "sort"] + names)
+        inner = lambda: self.expr(names + [p], depth + 2)
+        return r.choice([
+            lambda: f"({e()} {r.choice(['+', '-', '*', '/', '//', '%'])} {e()})", lambda: f"({e()} {r.choice(['==', '!=', '<', '<=', '>', '>='])} {e()})",
+            lambda: f"hide({e()})", lambda: f"({e()} ?? {e()})", lambda: f"(try {e()}).ok", lambda: f'"<{{{self.atom(names)}}}>"',
+            lambda: f"(if hide({e()} == {e()}) then {e()} else {e()})", lambda: f"(hide({e()}) and {e()})", lambda: f"(not hide({e()}))",
+            lambda: f"map(hide({e()}), {p} -> {inner()})", lambda: f"filter([1, 2, 3], {p} -> {inner()})", lambda: f"any([1, 2], {p} -> hide({inner()}))",
+            lambda: f"hide({p} -> {inner()})({e()})", lambda: f"sort([3, 1, 2], {p} -> {inner()})", lambda: f"table.{r.choice('abcdz')}", lambda: f"(table.{r.choice('abcz')} ?? {e()})",
+            lambda: f"hide({e()})[{e()}]", lambda: f"hide({e()})[{r.randint(0, 2)}:]", lambda: f"len(hide({e()}))", lambda: f"add({e()})", lambda: f"add({e()}, b: {e()})", lambda: f"both(hide({e()}), hide({e()}))",
+            lambda: f"down(hide({r.randint(0, 5)}))", lambda: f"({e()} in hide({e()}))", lambda: f"[{e()}, {e()}]", lambda: f"{{k: {e()}, j: {e()}}}.k", lambda: f"text({e()})", lambda: f"number({e()})", lambda: f"(hide({e()}) matches '[a-z]\\d')",
+            lambda: f"push(hide({e()}), {e()})", lambda: f"unique([{e()}, {e()}])",
+        ])()
+
+    def block(self, names, changing, pad, depth, loop):
+        r, out, names, changing = self.r, [], list(names), list(changing)
+        for _ in range(r.randint(1, 4)):
+            self.n += 1
+            v = f"v{self.n}" if r.random() < 0.9 else r.choice(["lines", "find", "sum"])
+            kind = r.choice(["let", "var", "set", "set", "show", "show", "if", "for", "while", "jump", "put", "require"])
+            sp = "  " * pad
+            if kind in ("let", "var"):
+                out.append(f"{sp}{kind} {v} = {self.expr(names)}")
+                names.append(v)
+                if kind == "var":
+                    changing.append(v)
+            elif kind == "set" and changing:
+                out.append(f"{sp}{r.choice(changing)} {r.choice(['=', '=', '+='])} {self.expr(names)}")
+            elif kind == "show":
+                out.append(f"{sp}show {self.expr(names)}" + (f" upto {r.randint(0, 3)}" if r.random() < 0.3 else ""))
+            elif kind == "require":
+                out.append(f'{sp}require hide({self.expr(names)} != {self.expr(names)}), "no"')
+            elif kind == "put" and names:
+                out.append(f"{sp}{r.choice(names)}[{self.atom(names)}] = {self.expr(names)}")
+            elif kind == "jump" and loop:
+                out.append(f"{sp}if hide({self.expr(names)} == {self.atom(names)})\n{sp}  {r.choice(['break', 'continue'])}\n{sp}end if")
+            elif kind == "if" and depth < 3:
+                out.append(f"{sp}if hide({self.expr(names)} == {self.expr(names)})\n{self.block(names, changing, pad + 1, depth + 1, loop)}\n{sp}else\n{self.block(names, changing, pad + 1, depth + 1, loop)}\n{sp}end if")
+            elif kind == "for" and depth < 3:
+                two = r.random() < 0.3
+                source = r.choice(["range(3)", "[1, 2]", f"hide({self.expr(names)})", "table"]) if two else r.choice(["range(3)", "[1, \"a\"]", f"hide({self.expr(names)})"])
+                mine = [v, v + "b"] if two else [v]
+                out.append(f"{sp}for {', '.join(mine)} in {source}\n{self.block(names + mine, changing, pad + 1, depth + 1, True)}\n{sp}end for")
+            elif kind == "while" and depth < 3:
+                out.append(f"{sp}var {v} = 0\n{sp}while {v} < {r.randint(1, 4)} upto {r.randint(1, 5)}\n{sp}  {v} += 1\n{self.block(names + [v], changing, pad + 1, depth + 1, True)}\n{sp}end while")
+        return "\n".join(out)
+
+    def program(self):
+        body = self.block([], [], 0, 0, False)
+        if self.r.random() < 0.5:
+            fn = f"fn work(q) effect\n{self.block(['q'], [], 1, 0, False)}\n  return q\nend work\n"
+            body = fn + body + f"\nshow work({self.atom([])})"
+        return HEAD + body + '\nshow "end"\n'
+
+
+def outcome(src, reference):
+    UNITS.clear()
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            unit = cli.prepare("fuzz", src)
+        except cli.Stop as s:
+            return "static", [p.message for p in s.found]
+        code = cli.execute(unit, reference=reference)
+    first = err.getvalue().split("\n")[0].split(": ")
+    return code, out.getvalue(), first[:2]  # the wording may differ, the place and the sort of error may not
+
+
+def leaks(count=2000, seed=0):
+    """Change only the guess: a line without a [guess] mark must not change."""
+    both = 0
+    for i in range(seed, seed + count):
+        runs = []
+        for value in ("1", "4"):
+            g = Gen(i)
+            body = g.block(["secret"], [], 0, 0, False)
+            if i % 2:
+                body = f"fn work(q) effect\n{g.block(['q'], [], 1, 0, False)}\n  if hide(q == 1)\n    return 0\n  end if\n{g.block(['q'], [], 1, 0, False)}\n  return 5\nend work\n{body}\nshow work(secret)"
+            src = f'{HEAD}let secret = guess {value} because "g"\n{body}\nshow "end"\n'
+            runs.append((src, outcome(src, True)))
+        (src, a), (_, b) = runs
+        if a[0] == b[0] == 0:
+            both += 1
+            plain = [[x for x in out.split("\n\nThis output rests")[0].strip().split("\n") if "[guess" not in x and "not shown" not in x] for out in (a[1], b[1])]
+            if plain[0] != plain[1]:
+                print(f"seed {i} leaks a guess\n{src}\nwith 1: {a[1]}\nwith 4: {b[1]}")
+                return 1
+    print(f"no guess leaked in {both} of {count} programs that ran to the end")
+    return 0
+
+
+def main(count=2000, seed=0):
+    seen = {"static": 0, 0: 0, 1: 0}
+    for i in range(seed, seed + count):
+        src = Gen(i).program()
+        a, b = outcome(src, False), outcome(src, True)
+        seen[a[0]] += 1
+        if a != b:
+            print(f"seed {i} differs\n{src}\ncompiled:  {a}\nreference: {b}")
+            return 1
+    print(f"{count} programs agree: {seen[0]} ran to the end, {seen[1]} stopped with an error, {seen['static']} were refused")
+    return 0
+
+
+if __name__ == "__main__":
+    numbers = list(map(int, sys.argv[1:]))
+    sys.exit(main(*numbers) or leaks(*numbers))

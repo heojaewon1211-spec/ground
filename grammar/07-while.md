@@ -31,7 +31,7 @@ while n > 0 upto 5
 end while
 ```
 
-출력 (오류)
+출력 (문제를 알림)
 
 ```
 a.gnd:2: limit: the loop is still going after its limit of 5 rounds

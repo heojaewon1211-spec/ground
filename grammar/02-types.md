@@ -28,18 +28,19 @@ list
 map
 ```
 
-## 다른 종류를 비교하면 멈춥니다.
+다른 종류를 비교하면 실행 전에 알려줍니다.
 
 ```
 show "1" == 1
 ```
 
-출력 (오류)
+출력 (문제를 알림)
 
 ```
-a.gnd:1: type: comparing text with number is always false
+a.gnd:1: kind: comparing text with number is always false
     1 | show "1" == 1
     fix: convert one side: `number(x)` or `text(x)`
+1 problem(s); nothing was run
 ```
 
 글자를 숫자로 바꾸려면 `number`를 씁니다.
