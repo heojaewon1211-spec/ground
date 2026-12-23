@@ -12,6 +12,8 @@
 | Mac (M1 이후) | `ground-mac` |
 | Linux | `ground-linux` |
 
+목록에 Mac 파일이 없으면 아직 만드는 중입니다. Python이 있다면 [README의 설치 방법](README.md#설치와-실행)으로도 쓸 수 있습니다.
+
 받은 파일의 이름을 `ground`로 바꾸고(Windows는 `ground.exe`), 새 폴더에 넣습니다.
 
 - **Windows**에서 "Windows의 PC 보호" 창이 나오면 `추가 정보` → `실행`을 누릅니다. 돈을 내는 서명을 하지 않은 프로그램이라 나오는 창입니다.
