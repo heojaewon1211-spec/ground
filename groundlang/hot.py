@@ -58,7 +58,7 @@ def look(e, u, bound, free, fns):
                         fns.append(g)
                     continue
             look(a, u, bound, free, fns)
-    elif k == "check":
+    elif k in ("check", "as"):
         look(e[2], u, bound, free, fns)
     elif k in ("field", "index"):
         look(e[2], u, bound, free, fns)

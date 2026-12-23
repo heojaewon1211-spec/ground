@@ -1,4 +1,4 @@
-"""ground learn: eight small exercises for someone who has never programmed. (title, what to know, task, expected output)"""
+"""ground learn: nine small exercises for someone who has never programmed. (title, what to know, task, expected output)"""
 
 KO = {
     "hello": "Ground 연습을 시작합니다. 코드를 직접 입력하고 Enter를 누르세요.\n`답`은 정답 보기, `다음`은 건너뛰기, `끝`은 그만하기입니다.",
@@ -34,6 +34,9 @@ LESSONS = [
     (("함수 만들기", "`fn`은 일을 묶어 이름을 붙입니다. `example`에는 맞는 결과를 하나 적어야 하고, Ground가 확인에 씁니다.\n  예: fn double(n)\n        example double(2) is 4\n        return n * 2\n      end double\n      show double(10)", "n 에 1 을 더하는 plus 함수를 만들고, plus(9) 를 보여주세요."),
      ("Making a function", "`fn` gives a piece of work a name. `example` states one right result, used to test it.\n  Example: fn double(n)\n             example double(2) is 4\n             return n * 2\n           end double\n           show double(10)", "Make a function plus that adds 1 to n, and show plus(9)."),
      "fn plus(n)\n  example plus(1) is 2\n  return n + 1\nend plus\nshow plus(9)", "10"),
+    (("이상한 값 막기", '`as`는 글자를 숫자로 바꾸면서, 말이 되는 범위인지 확인합니다. 벗어나면 멈춥니다.\n  예: show "20" as number 0..150', '글자 "90" 을 0부터 100까지의 숫자로 바꾸고, 거기에 5 를 더해 보여주세요. (`as` 부분은 괄호로 묶기)'),
+     ("Refusing odd values", '`as` turns text into a number and checks that it makes sense. Outside the limits the program stops.\n  Example: show "20" as number 0..150', 'Turn the text "90" into a number from 0 to 100, add 5 and show it. (put the `as` part in parentheses)'),
+     'show ("90" as number 0..100) + 5', "95"),
     (("추측 표시하기", 'Ground만의 기능입니다. 확실하지 않은 값은 `guess`로 적고 이유를 씁니다. 그 값을 쓴 결과에는 표시가 붙습니다.\n  예: let people = guess 30 because "아직 안 세어봄"\n      show people', 'rate 를 "확인 안 함" 이라는 이유로 추측 5 로 정하고, rate * 2 를 보여주세요.'),
      ("Marking a guess", 'Only Ground has this. Write a value you are not sure of with `guess` and a reason. Results that use it are marked.\n  Example: let people = guess 30 because "not counted yet"\n           show people', 'Make rate a guess of 5 because "not checked", and show rate * 2.'),
      'let rate = guess 5 because "?"\nshow rate * 2', "10  [guess 1]"),

@@ -90,15 +90,19 @@ def one(job):
 
 
 def run(arm, code, files):
-    old = {**os.environ, "PYTHONPATH": OLD if arm == "ground 0.4" else NOW}
+    old = {**os.environ, "PYTHONPATH": OLD if arm == OLDER else NOW}
     return study.run("ground" if arm.startswith("ground") else arm, code, files, old)
 
 
-if __name__ == "__main__":
+OLDER, NEWER = "ground 0.4", "ground 0.5"
+
+
+def main():
+    global ARMS, OLD
     model, repeats, path, OLD = sys.argv[1], int(sys.argv[2]), sys.argv[3], os.path.abspath(sys.argv[4])
     intro = "Here is the full guide to a programming language called Ground.\n\n"
     ARMS = {"python": "Use Python 3.", "python+advice": ADVICE}
-    for arm, root in (("ground 0.4", OLD), ("ground 0.5", NOW)):
+    for arm, root in ((OLDER, OLD), (NEWER, NOW)):
         with open(os.path.join(root, "groundlang", "GUIDE.md"), encoding="utf-8") as f:
             ARMS[arm] = intro + f.read()
     jobs = [(model, arm, name, r) for r in range(repeats) for name in [*TASKS, *UNKNOWN] for arm in ARMS]
@@ -107,3 +111,7 @@ if __name__ == "__main__":
     with open(path, "w", encoding="utf-8") as f:
         json.dump(rows, f, ensure_ascii=False, indent=1)
     print(len(rows), "done", sum("lost" in r for r in rows), "lost")
+
+
+if __name__ == "__main__":
+    main()

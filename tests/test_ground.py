@@ -131,7 +131,7 @@ class Language(unittest.TestCase):
         fn = "fn f(a: number, b: [text] = [], c: text? = none) -> text\n  example f(1) is \"1 0 none\"\n  push(b, \"x\")\n  return \"{a} {len(b) - 1} {c}\"\nend f\n"
         self.assertEqual(self.out(fn + 'show f(1)\nshow f(1)\nshow f(2, c: "z")'), "1 0 none\n1 0 none\n2 0 z\n")
         self.fails(fn + 'show f("a")', "`a` must be number, got text", code=2)
-        self.fails(fn + "show f(1, [2])", "[text], got a list holding number", code=1)
+        self.fails(fn + "show f(1, [2])", "`b`, item 1 must be text, got number", code=1)
         self.fails(fn + "show f(1, d: 2)", "no parameter `d`", code=2)
         self.fails(fn + "show f()", "needs `a`", code=2)
 
@@ -193,7 +193,7 @@ class Language(unittest.TestCase):
     def test_ranges(self):
         self.assertEqual(self.out('let a: number 0..100 = 100\nlet b: number -5..-1 = -5\nlet c: number? ..3 = none\nlet d: [number 0..] = [0, 2.5]\nshow [a, b, c, d]'), "100\n-5\nnone\n[0, 2.5]\n")
         for spec, bad in (("number 0..100", "101"), ("number 0..", "-1"), ("number ..3", "3.5"), ("[number 1..2]", "[1, 3]")):
-            self.fails(f"let v = {bad}\nlet a: {spec} = v", f"`a` must be {spec}, got")
+            self.fails(f"let v = {bad}\nlet a: {spec} = v", "must be " + spec.strip("[]"))
         self.fails("var n: number 0..2 = 1\nn += 1\nshow n\nn += 1\nshow n", "got 3")
         self.assertEqual(self.out("fn f(p: number 0..1)\n  example f(1) is 1\n  example f(2) fails\n  return p\nend f\nshow f(7) ?? 0"), "0\n")
         self.fails("let a: number 5..1 = 2", "is empty", code=2)
@@ -216,6 +216,79 @@ class Language(unittest.TestCase):
 
     def test_quotes_inside_braces(self):
         self.assertEqual(self.out('let m = {a: "x"}\nlet k = "a"\nshow "{m[\\"{k}\\"]} {m["a"]} {m.b ?? \\"none\\"}"\nshow m.b ?? guess 3 because "x"').split("\n")[:2], ["x x none", "3  [guess 1]"])
+
+    def test_as_and_shapes(self):
+        head = 'shape Row = {name: text, hours: number 0..80, day: date?, team: "red" | "blue"}\n'
+        csv = 'let rows = csv_parse("name,hours,day,team\\nann,{},{},{}\\n") as [Row]\nshow rows[0].hours + 1\nshow rows[0].day'
+        self.assertEqual(self.out(head + csv.format("7.5", "", "red")), "8.5\nnone\n")
+        for cells, said in ((("81", "", "red"), "item 1, `hours` must be number 0..80, got 81"), (("x", "", "red"), 'got "x"'), (("7", "2026-02-30", "red"), "must be date?"), (("7", "", "green"), '"red" | "blue", got "green"')):
+            self.fails(head + csv.format(*cells), said)
+            self.assertEqual(self.out(head + csv.format(*cells).replace("let rows = ", "show (").replace("[Row]\n", '[Row]) ?? "bad"\n').split("\n")[0]), "bad\n")
+        for wrong in ("show rows[0].huors", "show map(rows, r -> r.huors)", "for r in rows\n  show r.huors\nend for", "show only(rows).huors", "show filter(rows, r -> r.huors > 1)"):
+            self.fails(head + "let rows = [] as [Row]\n" + wrong, "did you mean `hours`?", code=2)
+        self.assertEqual(self.out(head + 'var r = {name: "a", hours: 1, team: "red"} as Row\nr.extra = 2\nshow r.extra'), "2\n")
+        self.fails(head + "let r = {} as Row\nshow r.name * 2", "cannot compute text * number", code=2)
+        self.fails('show {nam: "a"} as {name: text}', "did you mean `nam`?")
+        self.fails("let a = 1 as Nope", "there is no shape `Nope`", code=2)
+        self.fails("shape A = A\nlet a = 1 as A", "only refers to itself", code=2)
+        self.assertEqual(self.out('shape Tree = {name: text, kids: [Tree]}\nlet t = {name: "a", kids: [{name: "b", kids: []}]} as Tree\nshow t.kids[0].name'), "b\n")
+        self.fails('shape Tree = {name: text, kids: [Tree]}\nlet t = {name: "a", kids: [{name: 1}]} as Tree', "has no `kids`")
+        self.assertEqual(self.out('show [" 1 ", 2.0] as [int]\nshow "TRUE" as bool\nshow 5 as text\nshow "09:30" as time\nlet n = 1 + ("2" as int)\nshow n\nshow (try "x" as int).ok\nshow 1.5e3'), "1\n2\ntrue\n5\n09:30\n3\nfalse\n1500.0\n")
+        for bad in ('"2.5" as int', '"1_0" as int', '"nan" as number', 'true as number', '"24:00" as time', '"2026-1-1" as date', "none as text", '[1] as text'):
+            self.fails(f"show {bad}", "the value must be")
+        with open(os.path.join(self.tmp.name, "lib.gnd"), "w") as f:
+            f.write("shape Row = {n: int}\nlet unused_constant = 1")
+        self.assertEqual(self.out('use "lib.gnd"\nshow ({n: "3"} as Row).n'), "3\n")
+        r = self.go("shape P = {n: number 0..5, on: bool}\nfn f(p: P) -> number\n  ensures result != 3\n  example f({n: 1, on: true}) is 1\n  return p.n\nend f", verb="test")
+        self.assertIn('"n": 3', r.stdout)
+
+    def test_picking_and_tables(self):
+        self.assertEqual(self.out('let xs = [{k: "a", n: 1}, {k: "b", n: 2}, {k: "a", n: 0}]\nshow only(filter(xs, x -> x.n == 2)).k\nshow max_by(xs, x -> x.n).k\nshow min_by(xs, x -> x.n).n\nshow count_by(xs, x -> x.k)\nshow len(group_by(xs, x -> x.k).a)\nshow key_by(xs, x -> x.n)[2].k'), 'b\nb\n0\n{"a": 2, "b": 1}\n2\nb\n')
+        for bad, said in (("only([1, 1])", "expected one item, got 2"), ("only([])", "empty"), ("max_by([1, 2], x -> 0)", "2 items share"), ("key_by([1, 1], x -> x)", "two items"), ('csv_parse("")', "no header"), ('csv_parse("a,a\\n1,2")', "two columns"),
+                          ('csv_parse("a,b\\n1")', "line 2 has 1 cells"), ("json_parse('{\"a\": 1, \"a\": 2}')", "twice"), ("json_parse('[NaN]')", "not a number"), ('add_days("2026-02-30", 1)', "not a date")):
+            self.fails(f"show {bad}", said)
+            self.assertEqual(self.out(f'show {bad} ?? "x"'), "x\n")
+        rows = '[{a: "x, \\"y\\"", b: 1}, {a: "two\\nlines", b: none}]'
+        self.assertEqual(self.out('let r = ' + rows + '\nlet back = csv_parse(csv_text(r))\nshow back[0].a == r[0].a and back[1].a == r[1].a and back[1].b == ""'), "true\n")
+        self.assertEqual(self.out('show add_days("2024-02-28", 2)\nshow days_between("2026-12-25", "2027-01-01")\nshow weekday("2026-12-25")\nshow len(today())'), "2024-03-01\n7\nfriday\n10\n")
+
+    def test_fetch(self):
+        import http.server
+        import threading
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response({"/ok": 200, "/away": 302}.get(self.path, 404))
+                self.send_header("location", "http://localhost:%d/ok" % self.server.server_port)
+                self.end_headers()
+                self.wfile.write("안녕".encode())
+
+            def do_POST(self):
+                body = self.rfile.read(int(self.headers["content-length"]))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *a):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        at = f"http://127.0.0.1:{server.server_port}"
+        old = {k: os.environ.pop(k, None) for k in ("http_proxy", "HTTP_PROXY")}
+        self.addCleanup(lambda: os.environ.update({k: v for k, v in old.items() if v}))
+        go = lambda src, *allow: self.go(src, verb=["run", *allow])
+        self.assertEqual(go(f'show fetch("{at}/ok")', "--allow-net=127.0.0.1").stdout, "안녕\n")
+        self.assertEqual(go(f'show fetch("{at}/ok", {{method: "POST", body: {{a: 1}}}})', "--allow-net=127.0.0.1").stdout, '{"a": 1}\n')
+        self.assertEqual(go(f'show fetch("{at}/no") ?? "none"', "--allow-net=127.0.0.1").stdout, "none\n")
+        self.assertIn("permission", go(f'show fetch("{at}/away") ?? "none"', "--allow-net=127.0.0.1").stderr)
+        self.assertEqual(go(f'show fetch("{at}/ok")').returncode, 2)
+        for option in ("--allow-net=example.com", "--allow-net=127.0.0.1:1", "--allow-net=*.0.0.1"):
+            r = go(f'let u = "{at}/ok"\nshow fetch(u) ?? "none"', option)
+            self.assertEqual((r.returncode, r.stdout), (0, "안녕\n") if option.endswith("*.0.0.1") else (1, ""), option)
+        self.assertIn("not a web address", go('let u = "file:///etc/passwd"\nshow fetch(u) ?? "none"', "--allow-net").stderr)
 
     def test_needs(self):
         r = json.loads(self.go('fn save(p) effect\n  write(p, "x")\nend save\nsave("a")\nshow run(["git", "log"]).out\nshow read("b")\nlet p = guess 80 because "x"\nshow p', verb=["needs", "--json"]).stdout)

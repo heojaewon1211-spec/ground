@@ -53,4 +53,4 @@ a.gnd:4: failure: `stock` must be number 0.., got -4
 
 ---
 
-[← 이전: 함수](08-fn.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 함수의 약속 →](10-ensures.md)
+[← 이전: 함수](08-fn.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 읽으면서 확인하기 →](10-as.md)

@@ -168,10 +168,16 @@ def range_(a, b=None):
 
 @pure("a")
 def number(s):
+    if s.__class__ is int or s.__class__ is float:
+        return s
     try:
-        return s if kind(s) == "number" else (float(s) if "." in s else int(s))
+        if "_" not in s:  # Python would read 1_0 as 10
+            return float(s) if "." in s else int(s)
     except (TypeError, ValueError):
-        raise Failure(f"number: {text(s)[:40]!r} is not a number") from None
+        pass
+    if s.__class__ is not str or not re.fullmatch(r"\s*[-+]?\d+(\.\d+)?[eE][-+]?\d{1,3}\s*", s):
+        raise Failure(f"number: {text(s)[:40]!r} is not a number")
+    return float(s)
 
 
 def found(m):
@@ -238,12 +244,153 @@ extreme("min", min)
 extreme("max", max)
 
 
+def once(pairs):
+    out = dict(pairs)
+    if len(out) != len(pairs):
+        names = [k for k, _ in pairs]
+        raise ValueError(f"the key {next(k for k in names if names.count(k) > 1)!r} is there twice")
+    return out
+
+
+def no_number(word):
+    raise ValueError(f"{word} is not a number")
+
+
 @pure("t")
 def json_parse(s):
     try:
-        return json.loads(s)
-    except ValueError as e:
+        return json.loads(s, object_pairs_hook=once, parse_constant=no_number)
+    except (ValueError, RecursionError) as e:
         raise Failure(f"json_parse: {e}") from None
+
+
+@pure("tt", 1)
+def csv_parse(s, sep=","):
+    """One map per row, named by the header. A row that does not fit the header is a failure."""
+    import csv
+    rows = csv.reader(s.lstrip("\ufeff").splitlines(True), delimiter=sep if len(sep) == 1 else ",", strict=True)
+    if len(sep) != 1:
+        raise bug("csv_parse: the separator must be one character")
+    head, out = None, []
+    try:
+        for row in rows:
+            if not row or len(row) == 1 and not row[0].strip():
+                continue
+            if head is None:
+                head = [h.strip() for h in row]
+                if len(set(head)) != len(head):
+                    raise Failure(f"csv_parse: two columns are called {max(head, key=head.count)!r}")
+                continue
+            if len(row) != len(head):
+                raise Failure(f"csv_parse: line {rows.line_num} has {len(row)} cells, but the header has {len(head)}: {sample(sep.join(row))}")
+            out.append(dict(zip(head, row)))
+    except csv.Error as e:
+        raise Failure(f"csv_parse: line {rows.line_num}: {e}") from None
+    if head is None:
+        raise Failure("csv_parse: there is no header, the text is empty")
+    return out
+
+
+@pure("lt", 1)
+def csv_text(rows, sep=","):
+    import csv
+    import io
+    if any(kind(r) != "map" for r in rows):
+        raise bug("csv_text: every row must be a map", "write `[{name: value}, ...]`")
+    head, out = list(dict.fromkeys(k for r in rows for k in r)), io.StringIO()
+    w = csv.writer(out, delimiter=sep, lineterminator="\n")
+    w.writerow(head)
+    w.writerows(["" if r.get(k) is None else text(r[k]) for k in head] for r in rows)
+    return out.getvalue()
+
+
+def key_of(f, x, name):
+    k = f(x)
+    if kind(k) not in ("text", "number", "bool"):
+        raise bug(f"{name}: the key must be text, a number or true/false, got {kind(k)}")
+    return k
+
+
+@pure("l")
+def only(xs):
+    """The single item. None or several mean that the data is not what the program believes."""
+    if len(xs) != 1:
+        raise Failure("only: the list is empty" if not xs else f"only: expected one item, got {len(xs)}: {', '.join(sample(x) for x in xs[:3])}")
+    return xs[0]
+
+
+@pure("lf")
+def group_by(xs, f):
+    out = {}
+    for x in xs:
+        out.setdefault(key_of(f, x, "group_by"), []).append(x)
+    return out
+
+
+@pure("lf")
+def count_by(xs, f):
+    out = {}
+    for x in xs:
+        k = key_of(f, x, "count_by")
+        out[k] = out.get(k, 0) + 1
+    return out
+
+
+@pure("lf")
+def key_by(xs, f):
+    out = {}
+    for x in xs:
+        k = key_of(f, x, "key_by")
+        if k in out:
+            raise Failure(f"key_by: two items have the key {sample(k)}: {sample(out[k])} and {sample(x)}", "when that is fine, use `group_by`")
+        out[k] = x
+    return out
+
+
+def best(name, pick):
+    def g(xs, f):
+        if not xs:
+            raise Failure(f"{name}: the list is empty")
+        ranks = [f(x) for x in xs]
+        try:
+            top = pick(ranks)
+        except TypeError:
+            raise bug(f"{name}: the values are of different kinds and have no order") from None
+        first = [x for x, r in zip(xs, ranks) if r == top]
+        if len(first) > 1:
+            raise Failure(f"{name}: {len(first)} items share {sample(top)}: {', '.join(sample(x) for x in first[:3])}", f"when any of them will do, write `sort(list, x -> key)[{-1 if name == 'max_by' else 0}]`")
+        return first[0]
+    define(PURE, "lf", 0, name)(g)
+
+
+best("max_by", max)
+best("min_by", min)
+
+
+def a_day(s, name):
+    d = day(s)
+    if not d:
+        raise Failure(f"{name}: {s[:40]!r} is not a date like 2026-12-31")
+    return d
+
+
+@pure("tn")
+def add_days(date, n):
+    import datetime
+    try:
+        return (a_day(date, "add_days") + datetime.timedelta(days=int(n))).isoformat()
+    except OverflowError:
+        raise Failure("add_days: that date is too far away") from None
+
+
+@pure("tt")
+def days_between(a, b):
+    return (a_day(b, "days_between") - a_day(a, "days_between")).days
+
+
+@pure("t")
+def weekday(date):
+    return ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")[a_day(date, "weekday").weekday()]
 
 
 @pure("t")
@@ -278,6 +425,53 @@ def write(path, s):
         os.replace(tmp, path)
     except OSError as e:
         raise Failure(f"write: {path}: {e.strerror}") from None
+
+
+def about(path, f, *args):
+    try:
+        return f(*args)
+    except Failure as e:
+        raise Failure(f"{path}: {e.message.split(': ', 1)[-1]}", e.fix) from None
+
+
+effect("t", name="read_json")(lambda path: about(path, json_parse, read(path)))
+effect("tt", 1, name="read_csv")(lambda path, sep=",": about(path, csv_parse, read(path), sep))
+
+
+@effect("tm", 1)
+def fetch(url, options=None):
+    """The text at an address. An answer that reports an error is a failure."""
+    import urllib.error
+    import urllib.request
+    o = {"method": None, "body": None, "headers": {}, "seconds": 30, **(options or {})}
+    if set(o) - {"method", "body", "headers", "seconds"} or kind(o["headers"]) != "map" or kind(o["seconds"]) != "number":
+        raise bug("fetch: the options are method, body, headers and seconds", '`fetch(url, {method: "POST", body: {name: "ann"}, headers: {accept: "text/plain"}})`')
+
+    class Watched(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, new):
+            permit.ask_net(new)  # an allowed address must not lead to one that is not
+            return super().redirect_request(req, fp, code, msg, headers, new)
+
+    permit.ask_net(url)
+    headers, body = {str(k): text(v) for k, v in o["headers"].items()}, o["body"]
+    if body is not None:
+        if kind(body) != "text":
+            body = json.dumps(body, ensure_ascii=False)
+            headers.setdefault("content-type", "application/json")
+        body = body.encode("utf-8", "surrogateescape")
+    try:
+        req = urllib.request.Request(url, body, {"user-agent": "ground", **headers}, method=o["method"])
+        with urllib.request.build_opener(Watched).open(req, timeout=o["seconds"]) as r:
+            data = r.read(100_000_001)
+            if len(data) > 100_000_000:
+                raise Failure(f"fetch: {url}: more than 100 MB")
+            return data.decode(r.headers.get_content_charset() or "utf-8", "replace")
+    except Problem:
+        raise
+    except urllib.error.HTTPError as e:
+        raise Failure(f"fetch: {url}: the server answered {e.code} {e.reason}") from None
+    except Exception as e:  # urllib lets many kinds through: timeouts, bad addresses, broken answers
+        raise Failure(f"fetch: {url}: {getattr(e, 'reason', None) or e}") from None
 
 
 @effect("t")
@@ -365,6 +559,12 @@ def files(pattern):
     return sorted(p for p in glob.glob(pattern, recursive=True) if permit.read_ok(p))
 
 
+@effect("")
+def today():
+    import datetime
+    return datetime.date.today().isoformat()
+
+
 effect("", name="cwd")(os.getcwd)
 effect("", name="home")(lambda: os.path.expanduser("~"))
 effect("", name="now")(time.time)
@@ -432,43 +632,120 @@ def push(xs, v):
 # What each built-in returns, where that is always the same kind.
 RESULT = {}
 for _kind, _names in {
-    "number": "len find sum abs round number seconds mtime size now",
-    "text": "text kind join trim lower upper replace repeat escape hash basename dirname path_join relative json_text match_replace read env cwd home absolute stdin",
+    "number": "days_between len find sum abs round number seconds mtime size now",
+    "text": "add_days weekday csv_text fetch today text kind join trim lower upper replace repeat escape hash basename dirname path_join relative json_text match_replace read env cwd home absolute stdin",
     "bool": "starts ends has any all glob_match exists is_file",
-    "list": "lines split keys values reverse map filter range match_all sort unique push read_jsonl files args",
-    "map": "match run run_status",
+    "list": "csv_parse read_csv lines split keys values reverse map filter range match_all sort unique push read_jsonl files args",
+    "map": "group_by count_by key_by match run run_status",
 }.items():
     for _name in _names.split():
         RESULT[_name] = _kind
 
 
-def fits(v, spec):
-    """Does a value match a declared kind?"""
-    if v is None:
-        return spec.optional or spec.base == "any"
-    if spec.base != "any" and kind(v) != spec.base:
+DAY, CLOCK = r"\d{4}-\d\d-\d\d", r"([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?"
+
+
+def day(s):
+    """The date written as 2026-12-31, or None."""
+    import datetime
+    try:
+        return datetime.date(int(s[:4]), int(s[5:7]), int(s[8:])) if re.fullmatch(DAY, s, re.ASCII) else None
+    except ValueError:
+        return None
+
+
+def allowed(v, spec):
+    """Is a value of the right base also within the limits of its kind?"""
+    if spec.form == "int" and v != v // 1 or spec.low is not None and not v >= spec.low or spec.high is not None and not v <= spec.high:
         return False
-    return spec.item is None or all(fits(x, spec.item) for x in v)
+    if spec.choices and v not in spec.choices:
+        return False
+    return not (spec.form == "date" and not day(v) or spec.form == "time" and not re.fullmatch(CLOCK, v, re.ASCII))
 
 
-def in_range(v, spec):
-    if spec.item:
-        return v is None or all(in_range(x, spec.item) for x in v)
-    return v is None or (spec.low is None or v >= spec.low) and (spec.high is None or v <= spec.high)
+def kind_text(spec, inside=False):
+    if spec.name:
+        out = spec.name
+    elif spec.item:
+        out = f"[{kind_text(spec.item)}]"
+    elif spec.fields is not None:
+        out = "{" + ", ".join(f"{k}: {kind_text(f)}" for k, f in spec.fields.items()) + "}"
+    elif spec.choices:
+        out = " | ".join(json.dumps(c, ensure_ascii=False) for c in spec.choices)
+    else:
+        low, high = ("" if x is None else text(x) for x in (spec.low, spec.high))
+        out = (spec.form or spec.base) + (f" {low}..{high}" if low or high else "")
+    return out + ("?" if spec.optional else "")
 
 
-def kind_text(spec):
-    low, high = ("" if x is None else text(x) for x in (spec.low, spec.high))
-    return (f"[{kind_text(spec.item)}]" if spec.item else spec.base) + (f" {low}..{high}" if low or high else "") + ("?" if spec.optional else "")
+def sample(v):
+    return json.dumps(v[:60], ensure_ascii=False) if isinstance(v, str) else text(v)[:60]
 
 
 def check_kind(v, spec, what):
-    """The wrong kind is a bug in the program; a number out of range is bad data, which `??` and `try` may handle."""
-    if not fits(v, spec):
-        got = kind(v)
-        if spec.item and got == "list":
-            got = "a list holding " + ", ".join(sorted({kind(x) for x in v if not fits(x, spec.item)}))
-        raise bug(f"{what} must be {kind_text(spec)}, got {got}")
-    if not in_range(v, spec):
-        raise Failure(f"{what} must be {kind_text(spec)}, got {text(v)[:60]}")
+    """Stop when a value is not of a declared kind. A wrong kind is a bug in the program; a value outside
+    the limits is bad data, which `??` and `try` may handle."""
+    if v is None:
+        if not spec.optional and spec.base != "any":
+            raise bug(f"{what} must be {kind_text(spec)}, got none")
+        return v
+    if spec.base == "any":
+        return v
+    if kind(v) != spec.base:
+        raise bug(f"{what} must be {kind_text(spec)}, got {kind(v)}")
+    if not allowed(v, spec):
+        raise Failure(f"{what} must be {kind_text(spec)}, got {sample(v)}")
+    if spec.item and spec.item.base != "any":
+        for i, x in enumerate(v):
+            check_kind(x, spec.item, f"{what}, item {i + 1}")
+    for name, part in (spec.fields or {}).items():
+        if name in v:
+            check_kind(v[name], part, f"{what}, `{name}`")
+        elif not part.optional:
+            raise Failure(f"{what} has no `{name}`; it has: {', '.join(map(str, list(v)[:12])) or 'nothing'}", near(name, v))
+    return v
+
+
+def near(name, options):
+    import difflib
+    m = difflib.get_close_matches(name, [str(o) for o in options], 1, 0.6)
+    return f"did you mean `{m[0]}`?" if m else None
+
+
+def convert(v, spec, at=""):
+    """`value as KIND`: read text as the kind that was asked for, and refuse everything that does not fit."""
+    if spec.base == "any":
+        return v
+    base = spec.base
+    if v.__class__ is str and (base != "text" or not spec.plain()):
+        v = v.strip()
+        if v == "" and spec.optional:
+            return None
+    if v is None:
+        if spec.optional:
+            return v
+    elif base == "number":
+        if v.__class__ is str:
+            try:
+                v = number(v)
+            except Failure:
+                pass
+        if spec.form == "int" and v.__class__ is float and v.is_integer():
+            v = int(v)
+    elif base == "text" and kind(v) == "number":
+        v = text(v)
+    elif base == "bool" and v.__class__ is str and v.lower() in ("true", "false"):
+        v = v.lower() == "true"
+    if kind(v) != base or not allowed(v, spec):
+        raise Failure(f"{at or 'the value'} must be {kind_text(spec)}, got {sample(v)}")
+    if spec.item:
+        part = spec.item
+        return [convert(x, part, f"{at}, item {i}" if at else f"item {i}") for i, x in enumerate(v, 1)]
+    if spec.fields is not None:
+        out = dict(v)
+        for name, part in spec.fields.items():
+            if name not in v and not part.optional:
+                raise Failure(f"{at or 'the value'} has no `{name}`; it has: {', '.join(map(str, list(v)[:12])) or 'nothing'}", near(name, v))
+            out[name] = convert(v.get(name), part, f"{at}, `{name}`" if at else f"`{name}`")
+        return out
     return v

@@ -10,7 +10,8 @@ from groundlang import cli, hot  # noqa: E402
 from groundlang.check import UNITS  # noqa: E402
 
 # hide() keeps the checker from knowing the kind, so mistakes survive until the program runs.
-HEAD = """fn hide(x)
+HEAD = """shape Thing = {a: number 0..5, b: text, d: any}
+fn hide(x)
   example hide(1) is 1
   return x
 end hide
@@ -44,6 +45,9 @@ let table = {a: 1, b: "two", c: [1, 2, 3], d: none}
 WORD = "'[a-z]+'"
 
 
+KINDS = ["int", "number 0..3", "text", "[text]", "[int]", "Thing", "Thing?", '"two" | "a"', "bool", "[number?]", "any"]
+
+
 class Gen:
     def __init__(self, seed):
         self.r = random.Random(seed)
@@ -71,7 +75,7 @@ class Gen:
             lambda: f"(if hide({e()} == {e()}) then {e()} else {e()})", lambda: f"(hide({e()}) and {e()})", lambda: f"(not hide({e()}))",
             lambda: f"map(hide({e()}), {p} -> {inner()})", lambda: f"filter([1, 2, 3], {p} -> {inner()})", lambda: f"any([1, 2], {p} -> hide({inner()}))",
             lambda: f"hide({p} -> {inner()})({e()})", lambda: f"sort([3, 1, 2], {p} -> {inner()})", lambda: f"table.{r.choice('abcdz')}", lambda: f"(table.{r.choice('abcz')} ?? {e()})",
-            lambda: f"hide({e()})[{e()}]", lambda: f"hide({e()})[{r.randint(0, 2)}:]", lambda: f"len(hide({e()}))", lambda: f"kept({e()})", lambda: f"kept(hide({r.randint(-7, 7)}))", lambda: f"add({e()})", lambda: f"add({e()}, b: {e()})", lambda: f"both(hide({e()}), hide({e()}))",
+            lambda: f"hide({e()})[{e()}]", lambda: f"hide({e()})[{r.randint(0, 2)}:]", lambda: f"len(hide({e()}))", lambda: f"(hide({e()}) as {r.choice(KINDS)})", lambda: f"(hide({e()}) as {r.choice(KINDS)})", lambda: f"{r.choice(['only', 'max_by', 'min_by', 'key_by', 'group_by', 'count_by'])}(hide({e()}), {p} -> {inner()})".replace("only(", "max_by("), lambda: f"only(hide({e()}))", lambda: f"kept({e()})", lambda: f"kept(hide({r.randint(-7, 7)}))", lambda: f"add({e()})", lambda: f"add({e()}, b: {e()})", lambda: f"both(hide({e()}), hide({e()}))",
             lambda: f"down(hide({r.randint(0, 5)}))", lambda: f"({e()} in hide({e()}))", lambda: f"[{e()}, {e()}]", lambda: f"{{k: {e()}, j: {e()}}}.k", lambda: f"text({e()})", lambda: f"number({e()})", lambda: f"(hide({e()}) matches '[a-z]\\d')",
             lambda: f"push(hide({e()}), {e()})", lambda: f"unique([{e()}, {e()}])",
             lambda: f"find(hide({e()}), hide({e()}))", lambda: f"match(hide({e()}), hide({r.choice([WORD, e()])})).text", lambda: f"{r.choice(['min', 'max'])}({e()}, {e()})", lambda: f"max(hide({e()}))",
@@ -86,7 +90,7 @@ class Gen:
             kind = r.choice(["let", "var", "set", "set", "show", "show", "if", "for", "while", "jump", "put", "require"])
             sp = "  " * pad
             if kind in ("let", "var"):
-                spec = r.choice(["", "", "", ": number", ": number 0..3", ": number?", ": [number 0..]", ": any"])
+                spec = r.choice(["", "", "", ": number", ": number 0..3", ": number?", ": [number 0..]", ": any", ": Thing", ": int"])
                 out.append(f"{sp}{kind} {v}{spec} = {self.expr(names)}")
                 names.append(v)
                 if kind == "var":

@@ -46,18 +46,19 @@ ground run 파일.gnd
 | `ground needs 파일.gnd` | 어떤 파일, 명령, Python 함수를 쓰는지 미리 보여줌 |
 | `ground fmt 파일.gnd` | 들여쓰기 정리 |
 | `ground -c 'show 1 + 1'` | 짧은 코드 바로 실행 |
-| `ground learn` | 초보자용 연습 8개 |
+| `ground learn` | 초보자용 연습 9개 |
 | `ground repl` | 한 줄씩 입력하며 써보기 |
 | `ground guide` | AI에게 읽힐 한 페이지 문법서(영어) |
 
 ## 안전
 
-파일 쓰기, 명령 실행, Python 호출은 허락 없이는 안 됩니다. 허락은 실행할 때 파일 이름 앞에 적습니다.
+파일 쓰기, 명령 실행, 인터넷, Python 호출은 허락 없이는 안 됩니다. 허락은 실행할 때 파일 이름 앞에 적습니다.
 
 | 옵션 | 허락하는 것 |
 |---|---|
 | `--allow-write=결과,메모.txt` | 그 폴더와 파일에만 쓰기 |
 | `--allow-run=git,"npm test"` | 그 말로 시작하는 명령만 실행 |
+| `--allow-net=api.example.com` | 그 주소로만 인터넷 연결. `*.example.com`은 그 아래 전부 |
 | `--allow-python=statistics` | 그 Python 모듈의 함수만 호출. `math`는 허락 없이 가능 |
 | `--allow-read=자료` | 읽기도 그 폴더로 제한. 안 적으면 읽기는 자유 |
 | `--allow-all` | 전부 허락 |
@@ -84,10 +85,11 @@ ground run 파일.gnd
 |---|---|
 | AI가 만드는 자동화 스크립트 | 파일이 없거나 명령이 실패하면 숨기지 않고 멈춤 |
 | 견적, 환산처럼 가정이 섞인 계산 | 가정한 값이 어느 결과에 들어갔는지 표시됨 |
+| 표(CSV)와 JSON 계산 | 자료의 모양을 한 줄로 적으면, 망가진 자료에서 틀린 답을 내지 않고 멈춤 |
 | 로그와 JSON 검사 | 결과가 잘리면 몇 줄이 빠졌는지 알려줌 |
 | 코드 검사 도구와 Claude Code 훅 | 함수마다 예제가 있어 고친 뒤 바로 확인 가능 |
 
-실제로 쓰이는 곳은 Claude Code 플러그인 [ground](https://github.com/heojaewon1211-spec/necessaries/tree/claude/confident-ramanujan-vb63oe)입니다. 이 플러그인의 검사 도구를 Ground로 작성했습니다. 플러그인에는 아직 이전 버전(0.1)이 들어 있습니다.
+실제로 쓰이는 곳은 Claude Code 플러그인 [ground](https://github.com/heojaewon1211-spec/necessaries/tree/main/plugins/ground)입니다. 이 플러그인의 검사 도구를 Ground로 작성했습니다.
 
 **맞지 않는 곳:** 웹사이트 화면, 게임, 아주 큰 데이터 계산. 화면을 만드는 기능이 없고, 순수한 Python보다 조금 느립니다.
 
@@ -109,70 +111,23 @@ ground run 파일.gnd
 | 패턴 | `match` `match_all` `match_replace` `escape` `glob_match` |
 | 숫자 | `number` `abs` `round` `range` `sum` `min` `max` |
 | 목록 | `push` `map` `filter` `any` `all` `sort` `unique` `reverse` |
-| 맵 | `keys` `values` `has` |
-| 기타 | `kind` `hash` `json_parse` `json_text` `seconds` `basename` `dirname` `path_join` `relative` |
+| 하나 고르기 | `only` `max_by` `min_by` `key_by` |
+| 맵 | `keys` `values` `has` `group_by` `count_by` |
+| 날짜 | `add_days` `days_between` `weekday` `seconds` |
+| 기타 | `kind` `hash` `json_parse` `json_text` `csv_parse` `csv_text` `basename` `dirname` `path_join` `relative` |
 
 **`effect` 함수와 파일 맨 바깥에서만 쓰는 함수**
 
 | 분류 | 함수 |
 |---|---|
-| 파일 | `read` `write` `exists` `is_file` `files` `read_jsonl` `mtime` `size` `absolute` |
-| 시스템 | `run` `run_status` `env` `args` `stdin` `cwd` `home` `now` `exit` |
+| 파일 | `read` `read_json` `read_csv` `write` `exists` `is_file` `files` `read_jsonl` `mtime` `size` `absolute` |
+| 시스템 | `run` `run_status` `env` `args` `stdin` `cwd` `home` `now` `today` `exit` |
+| 인터넷 | `fetch` |
 | Python | `python` |
 
-키워드 전체: `ensures` `fn` `effect` `example` `is` `fails` `end` `let` `var` `if` `then` `elif` `else` `for` `in` `while` `upto` `return` `break` `continue` `show` `require` `use` `and` `or` `not` `matches` `guess` `because` `settle` `by` `try` `true` `false` `none`
+키워드 전체: `as` `ensures` `fn` `effect` `example` `is` `fails` `end` `let` `var` `if` `then` `elif` `else` `for` `in` `while` `upto` `return` `break` `continue` `show` `require` `use` `and` `or` `not` `matches` `guess` `because` `settle` `by` `try` `true` `false` `none`
 
-## 버전 0.5에서 달라진 점
-
-[비교 시험](study)에서 드러난 약점을 고쳤고, Anthropic의 증명 언어 [Rattle](https://github.com/anthropics/rattle)에서 "함수의 약속"이라는 생각을 가져왔습니다.
-
-- **실패한 명령은 멈춥니다.** `run`은 명령이 실패하면 실패합니다. 종료 코드를 직접 보려면 `run_status`를 씁니다. **0.4까지 `run(...).code`를 쓰던 코드는 고쳐야 합니다.**
-- **값의 범위:** `number 0..100`처럼 적습니다. 인자, 결과, `let`, `var`에 쓸 수 있습니다.
-- **함수의 약속:** `ensures result >= 0`처럼 적으면 `ground test`가 입력 수백 개로 깨뜨려 봅니다. Rattle과 달리 **증명은 아닙니다.** 작은 정수 범위는 빠짐없이 확인합니다.
-- `ground needs`가 프로그램이 기대는 추측도 보여줍니다.
-- 문법서에 "읽은 자료를 의심하라"를 추가했습니다.
-- `x ?? guess 80 because "..."`를 괄호 없이 쓸 수 있고, `require`의 메시지는 생략할 수 있습니다.
-
-## 버전 0.4에서 달라진 점
-
-- 권한: 위의 "안전"을 보세요. **0.3까지의 프로그램이 파일을 쓰거나 명령을 실행한다면 이제 옵션이 필요합니다.**
-- `guess`를 쓰는 프로그램에서 추측이 닿지 않는 반복문과 함수는 Python으로 바꿔 실행합니다.
-- 시작할 때 꼭 필요한 것만 불러옵니다.
-
-| | 0.3 | 0.4 |
-|---|---|---|
-| 한 줄짜리 프로그램 (Python 자체 시작이 약 0.011초) | 0.022초 | 0.015초 |
-| `guess`가 있는 프로그램의 30만 번 반복 | 0.75초 | 0.05초 |
-| `guess`가 있는 프로그램의 함수 2만 8천 번 호출 | 0.26초 | 0.02초 |
-
-추측이 직접 섞인 계산은 하나하나 따라가야 해서 여전히 느립니다.
-
-## 버전 0.3에서 달라진 점
-
-Python에서 온 단어는 Python과 같은 뜻으로만 씁니다. 뜻이 다르면 AI가 오류 없이 틀린 답을 만들기 때문입니다.
-
-- `find(s, "a")`는 위치를 돌려주고, 없으면 -1입니다. 0.2의 `find`(정규식)는 `match`가 됐습니다.
-- 정규식 함수는 `match`, `match_all`, `match_replace`이고, 대상 글자가 먼저 옵니다. 0.2의 `find_all`, `sub`는 없어졌고, 쓰면 새 이름을 알려줍니다.
-- `max(a, b)`, `min(a, b)`, 빈칸으로 나누는 `split(s)`
-- `example`을 함수 밖에 써도 됩니다. 부르는 함수를 찾아 연결합니다.
-- 블록을 여는 줄 끝의 `:`과 `then`을 허용합니다.
-
-## 버전 0.2에서 달라진 점
-
-| | 0.1 | 0.2 |
-|---|---|---|
-| 30만 번 반복 | 0.48초 | 0.03초 |
-| 함수 2만 8천 번 호출 | 0.19초 | 0.03초 |
-| 글자와 맵 6만 번 처리 | 0.40초 | 0.10초 |
-| 작은 AI(Claude Haiku)가 문법서만 읽고 한 번에 맞힌 과제 | 24개 중 15개 | 24개 중 21개 |
-
-시간은 프로그램 시작까지 포함한 값입니다. AI 시험은 언어를 고칠 때 쓰지 않은 과제 8개를 3번씩 풀게 한 것입니다. 표본이 작으니 대략의 경향으로만 보세요.
-
-- 다른 언어의 습관 허용: `s.trim()`, `xs[1:3]`, `n += 1`, `7 // 2`, 내장 함수와 같은 변수 이름
-- 인자의 종류, 기본값, 이름 붙인 인자
-- 종류가 틀린 계산과 비교를 실행 전에 발견
-- 추측 표시가 조건문, 반복, 파일 저장까지 따라감
-- `test --strong`, `fmt`, `repl`, `-c`, `check --json`
+버전마다 달라진 점은 [CHANGELOG.md](CHANGELOG.md)에 있습니다.
 
 ## 만드는 사람을 위해
 

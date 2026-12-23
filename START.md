@@ -19,7 +19,7 @@
 
 ## 2. 연습하기
 
-Windows에서는 `ground.exe`를 두 번 클릭하고 `learn`을 입력합니다. Mac과 Linux에서는 `./ground learn`을 실행합니다. 8개의 짧은 연습이 나옵니다.
+Windows에서는 `ground.exe`를 두 번 클릭하고 `learn`을 입력합니다. Mac과 Linux에서는 `./ground learn`을 실행합니다. 9개의 짧은 연습이 나옵니다.
 
 ## 3. 적기
 

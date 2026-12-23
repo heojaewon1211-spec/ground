@@ -22,6 +22,17 @@ def numbers(spec, r):
 
 def value(spec, seen, r, depth=0):
     """A value of the declared kind, or one like those the examples use. Raises LookupError when there is nothing to go by."""
+    if spec is not None and spec.optional and r.random() < 0.15:
+        return None
+    if spec is not None and spec.fields is not None and depth < 6:
+        maps = [x for x in seen if isinstance(x, dict)]
+        return {k: value(f, [m[k] for m in maps if k in m], r, depth + 1) for k, f in spec.fields.items()}
+    if spec is not None and spec.choices:
+        return r.choice(spec.choices)
+    if spec is not None and spec.form == "date":
+        return r.choice(["2024-02-29", "2026-12-31", "1999-01-01"] + [x for x in seen if isinstance(x, str)])
+    if spec is not None and spec.form == "time":
+        return r.choice(["00:00", "23:59", "09:05"] + [x for x in seen if isinstance(x, str)])
     if spec is None or spec.base in ("any", "map", "function") or spec.base == "list" and not spec.item:
         if not seen:
             raise LookupError
@@ -31,10 +42,9 @@ def value(spec, seen, r, depth=0):
         if isinstance(like, list) and like and r.random() < 0.7:
             return [copy.deepcopy(r.choice(like)) for _ in range(r.randint(0, 6))]
         return like
-    if spec.optional and r.random() < 0.15:
-        return None
     if spec.base == "number":
-        return numbers(spec, r)
+        n = numbers(spec, r)
+        return n if spec.form != "int" else max(int(-(-spec.low // 1)) if spec.low is not None else int(n), int(n))
     if spec.base == "bool":
         return r.random() < 0.5
     if spec.base == "text":
@@ -48,7 +58,7 @@ def value(spec, seen, r, depth=0):
 
 def exact(spec):
     """Are inputs of this kind completely described, so that breaking on one is a fault?"""
-    return spec is not None and (spec.base in ("number", "text", "bool") or spec.base == "list" and exact(spec.item))
+    return spec is not None and (spec.base in ("number", "text", "bool") or spec.base == "list" and exact(spec.item) or spec.fields is not None and all(map(exact, spec.fields.values())))
 
 
 def whole(specs):

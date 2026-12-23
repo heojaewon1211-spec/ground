@@ -1,0 +1,95 @@
+{
+ "name": "Ground",
+ "scopeName": "source.ground",
+ "patterns": [
+  {
+   "include": "#all"
+  }
+ ],
+ "repository": {
+  "all": {
+   "patterns": [
+    {
+     "name": "comment.line.number-sign.ground",
+     "match": "#.*$"
+    },
+    {
+     "name": "string.quoted.double.ground",
+     "begin": "\"",
+     "end": "\"",
+     "patterns": [
+      {
+       "name": "constant.character.escape.ground",
+       "match": "\\\\."
+      },
+      {
+       "begin": "\\{(?!\\})",
+       "end": "\\}",
+       "name": "meta.embedded.ground",
+       "patterns": [
+        {
+         "include": "#all"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "name": "string.quoted.single.ground",
+     "begin": "'",
+     "end": "'"
+    },
+    {
+     "match": "\\b(fn|end)\\s+(\\w+)",
+     "captures": {
+      "1": {
+       "name": "keyword.control.ground"
+      },
+      "2": {
+       "name": "entity.name.function.ground"
+      }
+     }
+    },
+    {
+     "match": "\\b(shape)\\s+([A-Z]\\w*)",
+     "captures": {
+      "1": {
+       "name": "keyword.control.ground"
+      },
+      "2": {
+       "name": "entity.name.type.ground"
+      }
+     }
+    },
+    {
+     "name": "invalid.illegal.guess.ground",
+     "match": "\\bguess\\b"
+    },
+    {
+     "name": "constant.language.ground",
+     "match": "\\b(false|none|true)\\b"
+    },
+    {
+     "name": "keyword.control.ground",
+     "match": "\\b(and|as|because|break|by|continue|effect|elif|else|end|ensures|example|fails|fn|for|if|in|is|let|matches|not|or|require|return|settle|show|then|try|upto|use|var|while)\\b"
+    },
+    {
+     "name": "constant.numeric.ground",
+     "match": "\\b\\d[\\d_]*(\\.\\d+)?([eE][-+]?\\d+)?\\b"
+    },
+    {
+     "name": "support.function.ground",
+     "match": "\\b(abs|absolute|add_days|all|any|args|basename|count_by|csv_parse|csv_text|cwd|days_between|dirname|ends|env|escape|exists|exit|fetch|files|filter|find|glob_match|group_by|has|hash|home|is_file|join|json_parse|json_text|key_by|keys|kind|len|lines|lower|map|match|match_all|match_replace|max|max_by|min|min_by|mtime|now|number|only|path_join|push|python|range|read|read_csv|read_json|read_jsonl|relative|repeat|replace|reverse|round|run|run_status|seconds|size|slice|sort|split|starts|stdin|sum|text|today|trim|unique|upper|values|weekday|write)\\b(?=\\s*\\()"
+    },
+    {
+     "name": "support.type.ground",
+     "match": "(?<=[:>]\\s|\\bas\\s|\\[)\\b(any|bool|date|function|int|list|map|number|text|time)\\b"
+    },
+    {
+     "name": "entity.name.type.ground",
+     "match": "\\b[A-Z]\\w*\\b"
+    }
+   ]
+  }
+ }
+}

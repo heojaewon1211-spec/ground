@@ -29,7 +29,8 @@ class Unit:
         self.src = src
         self.lines = self.src.splitlines()
         try:
-            self.body = separate(parse(self.src))
+            body, self.shapes, named = parse(self.src)
+            self.body = separate(body)
         except Problem as p:
             p.file = p.file or self
             raise
@@ -46,6 +47,8 @@ class Unit:
                     raise Problem("use", f"`{s[2]}` does not exist next to this file", s[1], None, self)
                 lib = load(target, loading + (os.path.abspath(path),))
                 self.libs.append(lib)
+                for n, shape in lib.shapes.items():
+                    self.shapes.setdefault(n, shape)
                 for n, f in lib.fns.items():
                     if self.fns.get(n, f) is not f:
                         self.note(s[1], "duplicate", f"`{n}` comes from two different files")
@@ -58,7 +61,20 @@ class Unit:
                 f = Function(s, self)
                 self.fns[s[2]] = f
                 self.own.append(f)
+        self.name_shapes(named)
         Checker(self).run()
+
+    def name_shapes(self, named):
+        for spec, line in named:
+            name, chain = spec.name, []
+            shape = self.shapes.get(name)
+            while shape is not None and shape.base == "any" and shape.name and shape not in chain:  # shape A = B
+                chain.append(shape)
+                shape = self.shapes.get(shape.name)
+            if shape is None or shape in chain:
+                self.note(line, "undefined", f"there is no shape `{name}`" if shape is None else f"the shape `{name}` only refers to itself", near(name, self.shapes) or f"define it at the top: `shape {name} = {{name: text, age: int 0..}}`")
+            else:
+                spec.become(shape)
 
     def note(self, line, code, message, fix=None):
         self.problems.append(Problem(code, message.replace(OWN, ""), line, fix and fix.replace(OWN, ""), self))
@@ -131,6 +147,49 @@ def arrange(f, args):
     return out
 
 
+SAME = ("filter", "sort", "unique", "reverse", "push", "slice")  # give back a list of the same items
+ITEM = ("only", "max_by", "min_by")
+PER_ITEM = ("map", "filter", "any", "all", "sort", "group_by", "count_by", "key_by", "max_by", "min_by")  # call their function with each item
+
+
+def form(e, names, unit):
+    """The declared Kind of an expression, with its parts, or None when none was declared."""
+    k = e[0]
+    if k == "name":
+        return names.get(("form", e[2]))
+    if k in ("as", "check"):
+        return e[3]
+    if k in ("fallback", "ifx"):
+        a = form(e[-2], names, unit)
+        return a if a and a is form(e[-1], names, unit) else None
+    if k in ("field", "index"):
+        whole = form(e[2], names, unit)
+        if whole and whole.item and k == "index":
+            return whole.item
+        name = e[3] if k == "field" else e[3][2] if e[3][0] == "lit" else None
+        return whole.fields.get(name) if whole and whole.fields and isinstance(name, str) else None
+    if k == "call":
+        name, args = target(e, unit)
+        f = name and function(name, unit)
+        if isinstance(f, Function):
+            return f.gives
+        if name in SAME or name in ITEM:
+            whole = args and form(args[0], names, unit)
+            return whole.item if whole and name in ITEM else whole or None
+    return None
+
+
+def assigned(node, out):
+    """Every key that some line gives to a map after it was made."""
+    if isinstance(node, tuple) and node and node[0] == "set" and node[2][0] in ("field", "index"):
+        key = node[2][3]
+        out.add(key if isinstance(key, str) else key[2] if key[0] == "lit" else "*")
+    if isinstance(node, (tuple, list)):
+        for x in node:
+            assigned(x, out)
+    return out
+
+
 def infer(e, names, unit):
     """The kind an expression always has, or None when that depends on the run. `names` maps names to kinds."""
     k = e[0]
@@ -156,8 +215,11 @@ def infer(e, names, unit):
     if k in ("ifx", "fallback"):
         a, b = infer(e[-2], names, unit), infer(e[-1], names, unit)
         return a if a == b else None
-    if k == "check":
+    if k in ("check", "as"):
         return e[3].known()
+    if k in ("field", "index"):
+        f = form(e, names, unit)
+        return f.known() if f else None
     if k in ("guess", "settle"):
         return infer(e[2], names, unit)
     if k == "call":
@@ -243,6 +305,7 @@ class Checker:
     def __init__(self, unit):
         self.kinds = {}  # what is known about `let` names and parameters with a declared kind
         self.u, self.scopes, self.fn, self.loops = unit, [dict.fromkeys(unit.shared, False)], None, 0
+        self.added, self.item = assigned(unit.body, set()), None
 
     def run(self):
         for s in self.u.body:
@@ -262,7 +325,7 @@ class Checker:
                     got = infer(default, self.kinds, self.u)
                     if spec and got and got != spec.base and spec.base != "any" and not (got == "none" and spec.optional):
                         self.u.note(f.line, "kind", f"the default of `{p}` is {got}, not {B.kind_text(spec)}")
-                self.declare(p, False, f.line, spec.known() if spec else None)
+                self.declare(p, False, f.line, spec.known() if spec else None, spec)
             for line, call, want in f.examples:
                 if f.effect:
                     self.u.note(line, "example", f"`{f.name}` is an `effect` function, and examples are only for pure ones", "move the logic to a pure function and give that one the example")
@@ -277,8 +340,9 @@ class Checker:
             self.scopes = self.scopes[:1]
         self.fn = None
 
-    def declare(self, name, mutable, line, known=None):
+    def declare(self, name, mutable, line, known=None, shape=None):
         self.kinds[name] = None if mutable else known
+        self.kinds["form", name] = None if mutable else shape
         # A function may reuse a top-level name, and a lambda any name: which one is meant is plain to see.
         if any(name in s for s in self.scopes[1 if self.fn else 0:]):
             self.u.note(line, "shadow", f"`{name}` is already defined here", f"to change it declare it with `var` and write `{name} = ...`; otherwise pick a new name")
@@ -303,7 +367,7 @@ class Checker:
         k, line = s[0], s[1]
         if k == "let":
             self.expr(s[3])
-            self.declare(s[2], s[4], line, infer(s[3], self.kinds, self.u))
+            self.declare(s[2], s[4], line, infer(s[3], self.kinds, self.u), form(s[3], self.kinds, self.u))
         elif k == "set":
             self.expr(s[3])
             if s[2][0] == "name":
@@ -326,8 +390,10 @@ class Checker:
             self.scopes.append({})
             if k == "for":
                 self.expr(s[3])
+                over = form(s[3], self.kinds, self.u)
                 for n in s[2]:
-                    self.declare(n, False, line)
+                    each = over.item if over and n is s[2][-1] else None
+                    self.declare(n, False, line, each.known() if each else None, each)
             else:
                 self.condition(s[2], "a `while` condition")
                 self.expr(s[3])
@@ -402,7 +468,9 @@ class Checker:
                     self.u.note(line, "undefined", f"`{e[2][3]}` is not defined", near(e[2][3], ()))
             else:
                 self.expr(("name", line, name))
-            for a in args:
+            whole = args and name in PER_ITEM and name in B.PURE and form(args[0], self.kinds, self.u)
+            for i, a in enumerate(args):
+                self.item = whole.item if whole and i == 1 and a[0] == "lambda" else None
                 self.expr(a[3] if a[0] == "named" else a)
                 if a[0] == "named" and not name:
                     self.u.note(line, "arguments", "named arguments only work when calling a function by its name")
@@ -418,6 +486,8 @@ class Checker:
                 elif name == "find" and any(a[0] == "lit" and isinstance(a[2], str) and B.re.search(REGEX, a[2]) for a in args):
                     self.u.note(line, "pattern", "`find` looks for plain text, but this is a regular expression", "write `match(text, '...')`, which gives {text, groups, at}; for the position alone add `.at`")
                 self.argument_kinds(f, name, args, line)
+        elif k == "as":
+            self.expr(e[2])
         elif k == "check":
             self.expr(e[2])
             got = infer(e[2], self.kinds, self.u)
@@ -438,9 +508,9 @@ class Checker:
             self.expr(e[4])
         elif k == "lambda":
             self.scopes.append({})
-            known = dict(self.kinds)
+            known, each = dict(self.kinds), self.item if len(e[2]) == 1 else None
             for p in e[2]:
-                self.scopes[-1][p], self.kinds[p] = False, None
+                self.scopes[-1][p], self.kinds[p], self.kinds["form", p] = False, each.known() if each else None, each
                 if function(p, self.u):
                     self.u.note(line, "shadow", f"`{p}` is a function", "pick another name")
             self.expr(e[3])
@@ -460,6 +530,10 @@ class Checker:
             for x in e[2:]:
                 if isinstance(x, tuple):
                     self.expr(x)
+            if k in ("field", "index") and "*" not in self.added:
+                whole, name = form(e[2], self.kinds, self.u), e[3] if k == "field" else e[3][2] if e[3][0] == "lit" else None
+                if whole and whole.fields and isinstance(name, str) and name not in whole.fields and name not in self.added:
+                    self.u.note(line, "undefined", f"there is no `{name}` in {B.kind_text(whole)}", near(name, whole.fields) if name not in FOREIGN else None)
 
     def argument_kinds(self, f, name, args, line):
         for i, a in enumerate(args):

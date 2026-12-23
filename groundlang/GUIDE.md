@@ -57,8 +57,20 @@ main()
 
 Data from files, commands and arguments can be wrong. The program must stop, or say so in its output, instead of giving a normal-looking answer.
 
-- Give each value you read its kind and its real limits: `let percent: number 0..100 = number(row[1])`. Outside them the program stops.
-- `require len(rows) > 0, "no rows in sales.csv"` when nothing was found, or when two things do not fit together.
+```
+shape Row = {name: text, hours: number 0..80, day: date, team: "red" | "blue", note: text?}
+
+let rows = read_csv("hours.csv") as [Row]           # turns the texts into numbers, and names the row and column that does not fit
+require len(rows) > 0, "hours.csv has no rows"
+let ann = only(filter(rows, r -> r.name == "ann"))  # fails when there is none, or two
+let top = max_by(rows, r -> r.hours)                # fails when two share the first place
+let conf = read_json("conf.json") as {port: int 1..65535, tags: [text]}
+let percent = args()[0] as number 0..100            # outside the limits the program stops
+```
+
+- State the shape of everything you read, with the real limits of each number. `x as KIND` converts and checks, `let x: KIND = ...` only checks.
+- Check a unit or a fixed form instead of dropping it: `match(line, '^(\S+) kg$').groups[0] as number 0..`.
+- `require` what must fit together: a total and its parts, a start before an end, no name twice (`key_by`).
 - Do not use `??` to replace bad data with a normal value. Let it stop, or show what was skipped.
 
 ## What differs from Python
@@ -75,7 +87,7 @@ Data from files, commands and arguments can be wrong. The program must stop, or 
 - `use "lib.gnd"` at the top brings in the functions and `let` values of a file next to this one.
 - A name is defined once per function: change a `var` with `=`. A variable may share its name with a built-in: `let lines = lines(s)` works, and `lines(x)` still calls the built-in. `fn` only at the top level, and a value is given back only by `return`.
 - `xs[0]`, `xs[-1]`, `xs[1:3]`, `m.key`, `m["key"]`, `m.key = 1`. Lists and maps are shared when assigned, not copied.
-- Kinds: `text number bool list map function any`, `[text]` for a list of texts, `text?` for text or none, `number 0..100`, `number 0..`, `[number 1..]`. They work for parameters, results, `let` and `var`.
+- Kinds: `text number int bool date time list map function any`, `[text]` for a list of texts, `text?` for text or none, `number 0..100`, `int 0..`, `"yes" | "no"`, `{name: text, age: int 0..}`, and names given with `shape Name = KIND` at the top of the file. A `date` is text like `2026-12-31`, a `time` like `09:30`. They work for parameters, results, `let`, `var` and after `as`. A misspelt part of a shape is found before the program runs.
 
 ## Built-in functions
 
@@ -86,12 +98,15 @@ Pure
 - Regular expressions: `s matches 're'` is true or false, `match(s, 're')` gives `{text, groups, at}` or fails, `match_all(s, 're')` gives a list of those, `match_replace(s, 're', new)`, `escape(s)`. Also `glob_match(path, pattern)`.
 - Numbers: `number(text)` or fails, `abs round(n, digits) range(to) range(from, to)`, `min max` of a list or of several values
 - Lists: `push(list, x)` changes the list. The rest return new ones: `map filter any all sort(list, x -> key) unique reverse sum`
-- Maps: `keys values has(map, key)`
-- Other: `kind(x) hash(text) json_parse(text) json_text(x) seconds(iso_time) basename dirname path_join(a, b) relative(path, base)`
+- One item or a clear answer, else a failure: `only(list)`, `max_by(list, x -> key)`, `min_by(list, x -> key)`, `key_by(list, x -> key)` (map; no key twice)
+- Maps: `keys values has(map, key)`, `group_by(list, x -> key)`, `count_by(list, x -> key)`
+- Other: `kind(x) hash(text) json_parse(text) json_text(x) csv_parse(text, sep) csv_text(rows) seconds(iso_time) basename dirname path_join(a, b) relative(path, base)`
+- Dates: `add_days(date, n) days_between(from, to) weekday(date)`, and the effect `today()`
 
-Effect. Writing files, running programs and calling Python (except `math`) need permission from the command line: `ground run --allow-write=out --allow-run=git --allow-python=statistics FILE`. `ground needs FILE` lists what a program would use, what it guesses, and the options for it. Do not add a permission the user has not agreed to. A refusal is not a failure: `??` and `try` do not catch it.
-- Files: `read(path) write(path, text) exists is_file files(glob) read_jsonl mtime size absolute`
+Effect. Writing files, running programs, using the network and calling Python (except `math`) need permission from the command line: `ground run --allow-write=out --allow-run=git --allow-net=example.com --allow-python=statistics FILE`. `ground needs FILE` lists what a program would use, what it guesses, and the options for it. Do not add a permission the user has not agreed to. A refusal is not a failure: `??` and `try` do not catch it.
+- Files: `read(path) read_json(path) read_csv(path, sep) write(path, text) exists is_file files(glob) read_jsonl mtime size absolute`
 - System: `run(["git", "status"], dir)` gives `{out, err}`, uses no shell, and fails when the program does. `run_status(...)` gives `{code, out, err}` and leaves the judgement to you. `env(name) args() stdin() cwd() home() now() exit(code)`
+- Network: `fetch(url)` gives the text and fails on an error answer. `fetch(url, {method: "POST", body: {a: 1}, headers: {}})`
 - Python: `python("math.sqrt")(16)` calls any importable function that returns text, numbers, lists or maps.
 
 ## Guesses

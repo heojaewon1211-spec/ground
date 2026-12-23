@@ -22,14 +22,15 @@ HELP = """Ground {v}, a language for code written by an AI
   ground fmt FILE...         fix indentation          --check   only report, change nothing
   ground -c 'CODE'           run a piece of code
   ground needs FILE          list the files, programs and Python functions it would use
-  ground learn               eight small exercises for beginners
+  ground learn               small exercises for beginners
   ground repl                try things line by line
   ground guide               the whole language on one page
 
-A program may not write files, run programs or call Python (except math) unless you say so.
+A program may not write files, run programs, use the network or call Python (except math) unless you say so.
 These go before the file name, and work with run, test, repl and -c:
 
   --allow-write=DIR,FILE     --allow-run=git,"npm test"     --allow-python=statistics
+  --allow-net=api.example.com
   --allow-read=DIR           read only there; without it, reading is free
   --allow-all                no limits
 """
@@ -348,7 +349,10 @@ class Session:
         from .syntax import parse
         self.buffer += line + "\n"
         try:
-            nodes = separate(parse(self.buffer))
+            nodes, shapes, named = parse(self.buffer)
+            self.unit.shapes.update(shapes)
+            self.unit.name_shapes(named)
+            nodes = separate(nodes)
         except Problem as p:
             if line.strip() and ("never closed" in p.message or "end of file" in p.message):
                 return True

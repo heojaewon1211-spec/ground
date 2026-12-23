@@ -69,4 +69,4 @@ a.gnd:1: pattern: `find` looks for plain text, but this is a regular expression
 
 ---
 
-[← 이전: 이어 넘기기](13-pipe.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 점으로 부르기 →](15-dot.md)
+[← 이전: 이어 넘기기](15-pipe.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 점으로 부르기 →](17-dot.md)

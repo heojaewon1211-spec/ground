@@ -1,0 +1,14 @@
+# 근무 시간표로 급여 계산하기. 실행: ground examples/hours.gnd
+shape Row = {name: text, hours: number 0..80, when: date, note: text?}
+
+fn pay(rows: [Row], wage: number 0..) -> number
+  ensures result >= 0
+  example pay([{name: "ann", hours: 2, when: "2026-01-02"}], 12) is 24
+  return sum(map(rows, r -> r.hours)) * wage
+end pay
+
+let rows = read_csv("examples/hours.csv") as [Row]
+require len(rows) > 0, "시간표가 비어 있습니다"
+let wage = guess 12 because "계약서를 확인하지 않은 시급"
+show "합계: {pay(rows, wage)}"
+show "가장 많이 일한 사람: {max_by(rows, r -> r.hours).name}"

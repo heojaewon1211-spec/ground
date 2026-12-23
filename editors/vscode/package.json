@@ -1,0 +1,34 @@
+{
+  "name": "ground",
+  "displayName": "Ground",
+  "description": "Colours for Ground (.gnd) files",
+  "version": "1.5.0",
+  "publisher": "ground",
+  "engines": {
+    "vscode": "^1.60.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "ground",
+        "aliases": [
+          "Ground"
+        ],
+        "extensions": [
+          ".gnd"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "ground",
+        "scopeName": "source.ground",
+        "path": "./syntaxes/ground.tmLanguage.json"
+      }
+    ]
+  }
+}

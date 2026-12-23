@@ -22,4 +22,4 @@ show python("statistics.mean")([1, 2, 6])
 
 ---
 
-[← 이전: 권한](26-allow.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 다른 언어의 말을 썼을 때 →](28-other-words.md)
+[← 이전: 인터넷](31-fetch.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 다른 언어의 말을 썼을 때 →](33-other-words.md)

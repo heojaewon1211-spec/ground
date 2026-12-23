@@ -87,7 +87,7 @@ def truth(v, name):
 
 RUNTIME = {"_call": call, "_fallback": fallback, "_attempt": attempt, "_settle": settle, "_put": put, "_one": one, "_two": two,
            "_range": counting, "_show": show, "_failed": failed, "_not_list": not_list, "_truth": truth, "_text": text, "_bool": boolean,
-           "_eq": equal, "_less": less, "_arith": arith, "_in": inside, "_match": match, "_index": index, "_check": B.check_kind, "_promise": keep_promise,
+           "_eq": equal, "_less": less, "_arith": arith, "_in": inside, "_match": match, "_index": index, "_check": B.check_kind, "_as": B.convert, "_promise": keep_promise,
            "_too_long": too_long, "_D": DEFAULT, "_NUM": (int, float), "_SIZED": (str, list, dict)}
 
 
@@ -205,7 +205,7 @@ class Compiler:
     def check(self, line, name, spec, what):
         test = {"text": f"{name}.__class__ is not str", "number": f"{name}.__class__ not in _NUM", "bool": f"{name}.__class__ is not bool",
                 "map": f"{name}.__class__ is not dict", "list": f"{name}.__class__ is not list"}.get(spec.base)
-        test = "True" if spec.optional or spec.item or spec.low is not None or spec.high is not None or not test else test
+        test = "True" if not spec.plain() or not test else test
         self.emit(line, f"if {test}: _check({name}, {self.const(spec)}, {what!r})")
 
     def top(self, u, only_constants):
@@ -364,6 +364,9 @@ class Compiler:
 
     def e_try(self, e):
         return f"_attempt(lambda: {self.expr(e[2])})"
+
+    def e_as(self, e):
+        return f"_as({self.expr(e[2])}, {self.const(e[3])})"
 
     def e_check(self, e):
         return f"_check({self.expr(e[2])}, {self.const(e[3])}, {f'`{e[4]}`'!r})"

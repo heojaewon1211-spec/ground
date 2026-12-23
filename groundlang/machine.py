@@ -284,7 +284,7 @@ class Machine:
                     v, w = strip(a)
                     why |= w
                     plain.append(v)
-            if why and f.bname in ("write", "run", "run_status"):
+            if why and f.bname in ("write", "run", "run_status", "fetch"):
                 if self.strict:
                     raise Problem("guess", f"--strict: `{f.bname}` would use an unverified value ({sorted(why)[0][1]}: {sorted(why)[0][2]})", None, "verify it, then use `settle x by evidence`")
                 for w in sorted(why):
@@ -603,6 +603,13 @@ class Machine:
                 B.check_kind(strip(v)[0], spec, what)
                 return v
             return check
+        if k == "as":
+            a, spec = self.expr(e[2], u), e[3]
+
+            def change(fr):
+                v, why = strip(a(fr))
+                return wrap(B.convert(v, spec), why)
+            return change
         if k == "guess":
             a, b = self.expr(e[2], u), self.expr(e[3], u)
             place = f"{os.path.basename(u.path)}:{line}"

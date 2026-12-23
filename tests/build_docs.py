@@ -57,6 +57,15 @@ page('range','값의 범위: `number 0..100`','숫자가 있어야 할 범위를
 ('기본 사용','let percent: number 0..100 = number("25")\nshow 200 - 200 * percent / 100','run'),
 ('범위를 벗어나면 멈춥니다.','let percent: number 0..100 = number("250")\nshow 200 - 200 * percent / 100','run'),
 ('바뀌는 값에도 계속 적용됩니다.','var stock: number 0.. = 2\nstock -= 1\nshow stock\nstock -= 5','run'))
+page('as','읽으면서 확인하기: `as`','값을 정한 종류로 바꾸면서 확인합니다. 맞지 않으면 멈춥니다.','파일, 명령, 사용자에게서 온 값은 글자이거나 엉뚱할 수 있습니다. `as`는 글자를 숫자로 바꾸고 범위까지 한 번에 봅니다. 종류는 `text` `number` `int`(정수) `bool` `date` `time`과 `"예" | "아니오"`처럼 정해진 글자를 쓸 수 있습니다.',
+('기본 사용','show ("25" as number 0..100) * 2\nshow "2026-12-31" as date\nshow ["1", "2"] as [int]\nshow "red" as "red" | "blue"','run'),
+('맞지 않으면 어디가 왜 틀렸는지 말하고 멈춥니다.','show ["3", "7", "x"] as [int]','run'),
+('`??`와 `try`로 다룰 수 있습니다.','show ("250" as number 0..100) ?? "범위 밖"','run'))
+page('shape','자료의 모양: `shape`','표나 JSON에 어떤 칸이 있고 각 칸에 무엇이 들어가는지 한 줄로 적습니다.','자료가 바뀌거나 망가졌을 때 조용히 틀린 답을 내는 일을 막습니다. 이름은 대문자로 시작하고, 없어도 되는 칸은 `?`를 붙입니다.',
+('CSV 읽기','shape Row = {name: text, hours: number 0..80, memo: text?}\n\nlet rows = read_csv("hours.csv") as [Row]\nshow sum(map(rows, r -> r.hours))','run'),
+('값이 이상하면 몇 번째 자료의 어느 칸인지 알려줍니다.','shape Row = {name: text, hours: number 0..80}\n\nlet rows = csv_parse("name,hours\\n민수,8\\n지우,-20\\n") as [Row]\nshow sum(map(rows, r -> r.hours))','run'),
+('칸 이름을 잘못 쓰면 실행하기 전에 찾습니다.','shape Row = {name: text, hours: number 0..80}\n\nlet rows = read_csv("hours.csv") as [Row]\nshow map(rows, r -> r.huors)','run'),
+('함수에도 씁니다.','shape Item = {name: text, price: number 0..}\n\nfn total(items: [Item]) -> number\n  example total([{name: "펜", price: 3}]) is 3\n  return sum(map(items, x -> x.price))\nend total\n\nshow total([{name: "가방", price: 40}, {name: "컵", price: 8}])','run'))
 page('ensures','함수의 약속: `ensures`','함수가 돌려주는 값이 항상 지켜야 할 조건을 적습니다. `result`가 돌려주는 값입니다.','예제가 미처 생각하지 못한 입력에서 틀리는 함수를 찾습니다. `ground test`가 입력을 많이 만들어 약속을 깨뜨려 봅니다. 증명이 아니라 시험이므로, 못 찾았다고 완전히 맞다는 뜻은 아닙니다.',
 ('약속을 지키는 함수.','fn pay(price: number 0..50, percent: number 0..90) -> number\n  ensures result >= 0 and result <= price\n  example pay(50, 10) is 45\n  return price - price * percent / 100\nend pay','test'),
 ('예제는 통과하지만 약속을 어기는 함수를 찾아냅니다.','fn without_blank(xs: [text]) -> [text]\n  ensures "" not in result\n  example without_blank(["a", ""]) is ["a"]\n  return if len(xs) > 1 then filter(xs, x -> x != "") else xs\nend without_blank','test'),
@@ -81,6 +90,13 @@ page('list','목록: `[ ]`','값을 순서대로 담습니다. 번호는 0부터
 page('map','맵: `{ }`','이름을 붙여 값을 담습니다.','설정이나 사람 정보처럼 항목이 여러 개인 값을 다룰 때 씁니다. 없는 이름을 읽으면 멈추고 비슷한 이름을 알려줍니다.',
 ('기본 사용','let p = {name: "민수", age: 10}\np.age = 11\np["사는 곳"] = "서울"\nshow p.name\nshow p["사는 곳"]\nshow text(keys(p))\nshow has(p, "phone")','run'),
 ('이름을 잘못 적은 경우','let p = {name: "민수"}\nshow p.nmae','run'))
+page('pick','하나만 고르기: `only`, `max_by`, `key_by`','답이 하나로 정해지지 않으면 아무거나 고르지 않고 실패합니다.','같은 이름이 두 줄 있거나 1등이 둘일 때 조용히 하나를 고르는 실수를 막습니다.',
+('기본 사용','let votes = {민수: 3, 지우: 5}\nshow max_by(keys(votes), n -> votes[n])\nshow only(filter([3, 8, 40], p -> p > 10))','run'),
+('같은 것이 둘이면 멈춥니다.','let rows = [{item: "컵", price: 8}, {item: "컵", price: 11}]\nshow key_by(rows, r -> r.item).컵.price','run'),
+('묶기와 세기','let words = ["가지", "감", "나비"]\nshow group_by(words, w -> w[0])\nshow count_by(words, w -> len(w))','run'))
+page('date','날짜: `today`, `add_days`, `days_between`','날짜는 `2026-12-31`처럼 적은 글자입니다.','없는 날짜(2월 30일)는 실패합니다.',
+('기본 사용','show add_days("2024-02-28", 2)\nshow days_between("2026-12-25", "2027-01-01")\nshow weekday("2026-12-25")','run'),
+('없는 날짜','show add_days("2026-02-30", 1)','run'))
 page('failure','실패 처리: `??`, `try`, `require`','없는 파일이나 없는 키는 "실패"이고, 처리하지 않으면 프로그램이 멈춥니다.','`??`는 대신 쓸 값이 있을 때, `try`는 실패 이유를 보고 싶을 때, `require`는 조건이 맞는지 스스로 확인할 때 씁니다. 종류를 잘못 쓴 버그는 `??`로도 숨길 수 없습니다.',
 ('대신 쓸 값','show read("없는파일.txt") ?? "기본 내용"','run'),
 ('실패 이유 보기','let r = try number("abc")\nshow r.ok\nshow r.reason','run'),
@@ -108,6 +124,8 @@ page('allow','권한: `--allow-write`, `--allow-run`, `--allow-python`','파일 
 ('`ground needs 파일.gnd`는 무엇을 쓰는지 미리 보여줍니다.','write("report.txt", "안녕")\nlet r = run(["git", "--version"])\nshow starts(r.out, "git version")','needs'),
 ('허락하고 실행합니다. 이 예제는 `ground run --allow-write=report.txt --allow-run=git a.gnd`로 실행했고, 옵션은 파일 이름 앞에 둡니다.','write("report.txt", "안녕")\nlet r = run(["git", "--version"])\nshow starts(r.out, "git version")','run --allow-write=report.txt --allow-run=git'),
 ('실행 중에 정해지는 경로도 검사합니다. `try`나 `??`로 넘어갈 수 없습니다. 이 예제는 `--allow-write=out`으로 실행했습니다.','let name = "../secret"\nlet r = try write("out/{name}.txt", "x")\nshow r.ok','run --allow-write=out'))
+page('fetch','인터넷: `fetch`','주소에 있는 글자를 가져옵니다. 서버가 오류로 답하면 실패합니다.','`--allow-net=주소`로 허락한 곳만 갈 수 있습니다. 다른 곳으로 넘겨 보내는 주소도 막습니다. 보낼 때는 `fetch(url, {method: "POST", body: {name: "민수"}})`처럼 씁니다.',
+('허락이 없으면 실행하지 않습니다.','let rates = json_parse(fetch("https://example.com/rates.json"))\nshow rates','run'))
 page('python','Python 부르기: `python`','Python에 있는 함수를 그대로 부릅니다.','Ground에 없는 기능이나 빠른 계산이 필요할 때 씁니다. 글자, 숫자, 목록, 맵을 돌려주는 함수만 됩니다.',
 ('기본 사용','show python("math.sqrt")(16)\nshow python("statistics.mean")([1, 2, 6])','run --allow-python=statistics'))
 page('other-words','다른 언어의 말을 썼을 때','`print`, `None`, `append`처럼 다른 언어에서 쓰는 말을 쓰면, Ground에서는 어떻게 적는지 알려줍니다.','AI가 틀려도 한 번에 고칠 수 있게 하려는 기능입니다. 문제는 처음 하나만이 아니라 모두 보여줍니다.',
@@ -120,7 +138,7 @@ LIB = 'let LIMIT = 21\n\nfn double(n)\n  example double(2) is 4\n  return n * 2\
 
 def output(code, mode="run"):
     with tempfile.TemporaryDirectory() as t:
-        for name, body in (("lib.gnd", LIB), ("a.gnd", code + "\n")):
+        for name, body in (("lib.gnd", LIB), ("hours.csv", "name,hours,memo\n민수,8,\n지우,6,오후만\n"), ("a.gnd", code + "\n")):
             with open(os.path.join(t, name), "w", encoding="utf-8") as f:
                 f.write(body)
         return ground(t, *mode.split(), "a.gnd")

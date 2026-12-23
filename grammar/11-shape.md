@@ -1,0 +1,79 @@
+# 자료의 모양: `shape`
+
+표나 JSON에 어떤 칸이 있고 각 칸에 무엇이 들어가는지 한 줄로 적습니다.
+
+## 언제 쓰나
+
+자료가 바뀌거나 망가졌을 때 조용히 틀린 답을 내는 일을 막습니다. 이름은 대문자로 시작하고, 없어도 되는 칸은 `?`를 붙입니다.
+
+## CSV 읽기
+
+```
+shape Row = {name: text, hours: number 0..80, memo: text?}
+
+let rows = read_csv("hours.csv") as [Row]
+show sum(map(rows, r -> r.hours))
+```
+
+출력
+
+```
+14
+```
+
+값이 이상하면 몇 번째 자료의 어느 칸인지 알려줍니다.
+
+```
+shape Row = {name: text, hours: number 0..80}
+
+let rows = csv_parse("name,hours\n민수,8\n지우,-20\n") as [Row]
+show sum(map(rows, r -> r.hours))
+```
+
+출력 (문제를 알림)
+
+```
+a.gnd:3: failure: item 2, `hours` must be number 0..80, got -20
+    3 | let rows = csv_parse("name,hours\n민수,8\n지우,-20\n") as [Row]
+```
+
+칸 이름을 잘못 쓰면 실행하기 전에 찾습니다.
+
+```
+shape Row = {name: text, hours: number 0..80}
+
+let rows = read_csv("hours.csv") as [Row]
+show map(rows, r -> r.huors)
+```
+
+출력 (문제를 알림)
+
+```
+a.gnd:4: undefined: there is no `huors` in Row
+    4 | show map(rows, r -> r.huors)
+    fix: did you mean `hours`?
+1 problem(s); nothing was run
+```
+
+함수에도 씁니다.
+
+```
+shape Item = {name: text, price: number 0..}
+
+fn total(items: [Item]) -> number
+  example total([{name: "펜", price: 3}]) is 3
+  return sum(map(items, x -> x.price))
+end total
+
+show total([{name: "가방", price: 40}, {name: "컵", price: 8}])
+```
+
+출력
+
+```
+48
+```
+
+---
+
+[← 이전: 읽으면서 확인하기](10-as.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 함수의 약속 →](12-ensures.md)

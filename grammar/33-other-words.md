@@ -32,4 +32,4 @@ a.gnd:4: undefined: `None` is not defined
 
 ---
 
-[← 이전: Python 부르기](27-python.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 주석 →](29-comment.md)
+[← 이전: Python 부르기](32-python.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 주석 →](34-comment.md)
