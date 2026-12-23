@@ -11,6 +11,7 @@
 - **중복 금지 `by`:** `as [Row by item]`은 같은 `item`이 두 번 나오면 멈춥니다.
 - **더 짧게:** `sum(rows, r -> r.hours)`, `count(rows, r -> r.hours > 8)`
 - **이름이 제각각인 map:** `{*: number 0..100}`은 모든 값이 0~100인지 봅니다.
+- `run_status`를 쓰고 `code`를 한 번도 보지 않으면 실행 전에 알려줍니다. 0.5부터 있던 코드가 걸릴 수 있습니다.
 - 종류 추가: `int`, `date`, `time`, `"a" | "b"`, `{name: text}`
 - 답이 하나가 아니면 실패하는 `only`, `max_by`, `min_by`, `key_by`. 묶고 세는 `group_by`, `count_by`
 - `read_csv`, `read_json`, `csv_parse`, `csv_text`, 날짜 함수 `today`, `add_days`, `days_between`, `weekday`

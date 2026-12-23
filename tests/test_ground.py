@@ -463,6 +463,11 @@ class Language(unittest.TestCase):
         self.fails('show sum([1], x -> "a")', "sum: every value must be a number, got text")
         self.fails("show {a: 1} as {*: int 0..", "to close the kind of a map")
 
+    def test_an_exit_code_nobody_looks_at(self):
+        self.fails('let r = run_status(["git"])\nshow r.out', "p.gnd:1: unread", "use `run`", code=2)
+        ok = 'fn ask() effect\n  return run_status(["git"])\nend ask\nfn why() effect\n  let r = run_status(["git"])\n  show r["code"]\nend why\nshow 1'
+        self.assertEqual(self.go(ok, verb="check").returncode, 0)
+
     def test_lists_made_from_lists(self):
         self.assertEqual(self.out('let m = {a: [3, 1]}\nlet k = "a"\nshow map(filter(map(m[k], x -> x + 1), x -> x > 2), x -> [x, x])\nshow sum(map(m[k], x -> len(map(m[k], y -> y))))'), "[4, 4]\n4\n")
 
