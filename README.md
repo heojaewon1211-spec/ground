@@ -178,8 +178,9 @@ AI에게 작은 프로그램을 쓰게 한 뒤 망가진 자료를 넣어 봤습
 | 30 | [권한: `--allow-write`, `--allow-run`, `--allow-python`](grammar/30-allow.md) | 파일 쓰기, 명령 실행, Python 호출은 실행하는 사람이 허락해야 합니다 |
 | 31 | [인터넷: `fetch`](grammar/31-fetch.md) | 주소에 있는 글자를 가져옵니다 |
 | 32 | [Python 부르기: `python`](grammar/32-python.md) | Python에 있는 함수를 그대로 부릅니다 |
-| 33 | [다른 언어의 말을 썼을 때](grammar/33-other-words.md) | `print`, `None`, `append`처럼 다른 언어에서 쓰는 말을 쓰면, Ground에서는 어떻게 적는지 알려줍니다 |
-| 34 | [주석: `#`](grammar/34-comment.md) | `#` 뒤는 실행하지 않습니다 |
+| 33 | [다른 언어의 말을 썼을 때](grammar/33-other-words.md) | `print`, `append`, `null`처럼 다른 언어에서 쓰는 말을 쓰면, Ground에서는 어떻게 적는지 알려줍니다 |
+| 34 | [Python처럼 써도 되는 것](grammar/34-as-python.md) | `[식 for x in 리스트 if 조건]`, `a if c else b`, `True`, `False`, `None`, `f"..."`는 Python에서처럼 써도 됩니다 |
+| 35 | [주석: `#`](grammar/35-comment.md) | `#` 뒤는 실행하지 않습니다 |
 
 ## 내장 함수
 

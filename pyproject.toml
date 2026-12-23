@@ -19,4 +19,4 @@ packages = ["groundlang"]
 version = {attr = "groundlang.__version__"}
 
 [tool.setuptools.package-data]
-groundlang = ["GUIDE.md"]
+groundlang = ["GUIDE.md", "SHORT.md"]

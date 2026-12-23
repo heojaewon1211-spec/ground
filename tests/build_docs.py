@@ -130,8 +130,10 @@ page('fetch','인터넷: `fetch`','주소에 있는 글자를 가져옵니다. �
 ('허락이 없으면 실행하지 않습니다.','let rates = json_parse(fetch("https://example.com/rates.json"))\nshow rates','run'))
 page('python','Python 부르기: `python`','Python에 있는 함수를 그대로 부릅니다.','Ground에 없는 기능이나 빠른 계산이 필요할 때 씁니다. 글자, 숫자, 목록, 맵을 돌려주는 함수만 됩니다.',
 ('기본 사용','show python("math.sqrt")(16)\nshow python("statistics.mean")([1, 2, 6])','run --allow-python=statistics'))
-page('other-words','다른 언어의 말을 썼을 때','`print`, `None`, `append`처럼 다른 언어에서 쓰는 말을 쓰면, Ground에서는 어떻게 적는지 알려줍니다.','AI가 틀려도 한 번에 고칠 수 있게 하려는 기능입니다. 문제는 처음 하나만이 아니라 모두 보여줍니다.',
-('한꺼번에 알려줍니다.','let xs = [1]\nxs.append(2)\nprint(xs)\nshow None','run'))
+page('other-words','다른 언어의 말을 썼을 때','`print`, `append`, `null`처럼 다른 언어에서 쓰는 말을 쓰면, Ground에서는 어떻게 적는지 알려줍니다.','AI가 틀려도 한 번에 고칠 수 있게 하려는 기능입니다. 문제는 처음 하나만이 아니라 모두 보여줍니다.',
+('한꺼번에 알려줍니다.','let xs = [1]\nxs.append(2)\nprint(xs)\nshow null','run'))
+page('as-python','Python처럼 써도 되는 것','`[식 for x in 리스트 if 조건]`, `a if c else b`, `True`, `False`, `None`, `f"..."`는 Python에서처럼 써도 됩니다.','AI가 Python 버릇대로 써도 한 번에 돌아가게 하려는 것입니다. `[...]` 안의 `for`에는 이름을 하나만 쓸 수 있습니다.',
+('기본 사용','let xs = [3, 1, 2]\nshow [x * 2 for x in xs if x > 1]\nshow "많음" if len(xs) > 2 else "적음"','run'))
 page('comment','주석: `#`','`#` 뒤는 실행하지 않습니다.','코드만 봐서는 알 수 없는 이유를 적을 때 씁니다.',
 ('기본 사용','# 이 줄은 실행되지 않음\nshow "실행됨"  # 줄 끝에도 쓸 수 있음','run'))
 

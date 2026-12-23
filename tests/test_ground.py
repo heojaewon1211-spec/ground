@@ -104,9 +104,42 @@ class Language(unittest.TestCase):
 
     def test_habits_from_other_languages(self):
         self.assertEqual(self.out('var n = 1\nn += 2\nn *= 5\nshow n\nshow " A ".trim().lower()\nshow [1, 2, 3, 4][1:3]\nshow "abc"[:2]\nshow [1, 2, 3][-1]'), "15\na\n2\n3\nab\n3\n")
-        for wrong, right in (('print("x")', "`show x`"), ("let a = None", "`none`"), ("let s = [1]\ns.append(2)", "`push(list, x)`"), ("def f(x)", "`fn name(...)`"),
-                             ("let a = 1 if true else 2", "if c then a else b"), ("fn f(x: str)\nend f", "`text`"), ("fn f(x)\n  example f(1) is 1\n  x + 1\nend f", "`return ...`")):
+        for wrong, right in (('print("x")', "`show x`"), ("let s = [1]\ns.append(2)", "`push(list, x)`"), ("def f(x)", "`fn name(...)`"),
+                             ("fn f(x: str)\nend f", "`text`"), ("fn f(x)\n  example f(1) is 1\n  x + 1\nend f", "`return ...`")):
             self.fails(wrong, right, code=2)
+
+    def test_python_forms_that_are_welcome(self):
+        self.assertEqual(self.out("""let xs = [3, 1, 2]
+show [x * 2 for x in xs if x > 1]
+show [x for x in xs where x < 2]
+show f"{len(xs)}" if True and not False else None
+show [[y for y in range(x)] for x in [2]]
+show max_by(["ann", "bob", "ann"], a -> count(["ann", "bob", "ann"], b -> a == b))"""), "6\n4\n1\n3\n[0, 1]\nann\n")
+        self.fails("show [a for a, b in [1]]", "takes one name", code=2)
+        self.fails('show max_by(["a", "b"], a -> 1)', "2 items share 1")
+        self.fails('show days_between("2026-02-02", "2026-02-01")', "2026-02-01 is before 2026-02-02")
+        for kind in ("[{a: int, b: int by a}]", "[{a: int, b: int} by a]"):
+            twice = "show len(json_parse('[{\"a\": 3, \"b\": 2}, {\"a\": 3, \"b\": 9}]') as %s%s)"
+            self.fails(twice % (kind, ""), "`a`")
+        for place in ("[{a: int, b: int} where a <= b]", "[{a: int, b: int} by a where a <= b]", "[{a: int, b: int} by a] where a <= b"):
+            self.fails("let r = json_parse('[{\"a\": 3, \"b\": 2}]') as " + place, "breaks the rule `a <= b`")
+
+    def test_as_python(self):
+        with open(os.path.join(self.tmp.name, "lib.gnd"), "w") as f:
+            f.write("let K = 4")
+        path = os.path.join(self.tmp.name, "p.gnd")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write('use "lib.gnd"\nshow "안녕 {K} {args()}"\nshow run(["%s", "-c", "print(1)"]).out' % sys.executable.replace("\\", "\\\\"))
+        self.assertIn("# show ", ground("python", path).stdout)
+        out = os.path.join(self.tmp.name, "out.py")
+        self.assertEqual(ground("python", path, out).returncode, 0)
+        go = lambda *a: subprocess.run([sys.executable, "-I", "-X", "utf8", out, *a], capture_output=True, text=True, encoding="utf-8", cwd=self.tmp.name)
+        self.assertEqual(go("x").returncode, 2)  # permission is asked for here too
+        r = go("--allow-run", "x")
+        self.assertEqual(r.stdout.replace("\r", ""), '안녕 4 ["x"]\n1\n\n' if "\n1\n\n" in r.stdout.replace("\r", "") else '안녕 4 ["x"]\n1\n', r.stderr)
+        with open(out, "w") as f:
+            f.write("mine")
+        self.assertEqual(ground("python", path, out).returncode, 2)
 
     def test_python_words_mean_what_they_mean_in_python(self):
         self.assertEqual(self.out('show find("hello", "l")\nshow "hello".find("z")\nshow max(3, 9, 4)\nshow min([2, 1])\nshow max([]) ?? "none"\nshow len(split(" a  b "))'), "2\n-1\n9\n1\nnone\n2\n")
@@ -372,7 +405,7 @@ class Language(unittest.TestCase):
     def test_guide_and_readme_match_the_language(self):
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
             readme = f.read()
-        guide = ground("guide").stdout
+        guide = ground("guide", "all").stdout
         for name in list(builtin.PURE) + list(builtin.EFFECT):
             self.assertRegex(readme, rf"\b{name}\b")
             self.assertRegex(guide, rf"\b{name}\b")
@@ -451,7 +484,7 @@ class Language(unittest.TestCase):
         self.fails(trip % "2026-05-09", "breaks the rule `a <= return`")
         self.assertEqual(self.out("""show json_parse('{"a": 5, "b": 2}') as {a: int, b: int} where a < b ?? "no\""""), "no\n")
         self.fails("""show json_parse('[{"n": 3, "m": 2}]') as [{n: int, m: int} where n < m by n]""", "breaks the rule `n < m` of")
-        self.fails("shape A = [int] where 1 < 2", "`where` compares the parts of a map")
+        self.fails("shape A = [int] where 1 < 2", "`where` needs items whose parts are written here")
 
     def test_sum_and_count_by_a_function_and_maps_with_any_keys(self):
         self.assertEqual(self.out('let xs = [{n: 1}, {n: 5}]\nshow sum(xs, x -> x.n)\nshow count(xs, x -> x.n > 2)\nlet count = 3\nshow count'), "6\n1\n3\n")
