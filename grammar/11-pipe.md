@@ -25,4 +25,4 @@ show result
 
 ---
 
-[← 이전: 짧은 함수](10-lambda.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 점으로 부르기 →](12-dot.md)
+[← 이전: 짧은 함수](10-lambda.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 글자 찾기 →](12-pattern.md)

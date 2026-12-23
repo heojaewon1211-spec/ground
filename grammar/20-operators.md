@@ -34,16 +34,14 @@ true
 
 ```
 show "file12.txt" matches '\d+'
-show find('\d+', "file12.txt").text
 ```
 
 출력
 
 ```
 true
-12
 ```
 
 ---
 
-[← 이전: 추측 확정](18-settle.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 파일 나누기 →](20-use.md)
+[← 이전: 추측 확정](19-settle.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 파일 나누기 →](21-use.md)

@@ -108,6 +108,22 @@ class Language(unittest.TestCase):
                              ("let a = 1 if true else 2", "if c then a else b"), ("fn f(x: str)\nend f", "`text`"), ("fn f(x)\n  example f(1) is 1\n  x + 1\nend f", "`return ...`")):
             self.fails(wrong, right, code=2)
 
+    def test_python_words_mean_what_they_mean_in_python(self):
+        self.assertEqual(self.out('show find("hello", "l")\nshow "hello".find("z")\nshow max(3, 9, 4)\nshow min([2, 1])\nshow max([]) ?? "none"\nshow len(split(" a  b "))'), "2\n-1\n9\n1\nnone\n2\n")
+        self.assertEqual(self.out("let m = match(\"ab12\", '([a-z])(\\d)')\nshow m.text\nshow m.groups[1]\nshow m.at\nshow len(match_all(\"a1b2\", '\\d'))\nshow match_replace(\"a1\", '\\d', \"\\\\1\")\nshow match(\"a\", '\\d') ?? \"no\""), "b1\n1\n1\n2\na\\1\nno\n")
+        for wrong, right in (("show find(\"a1\", '\\d')", "`match(text"), ("show find('\\d+', \"a1\").text", "`match(text"), ("show sub('a', \"b\", \"a\")", "`match_replace("),
+                             ("show find_all('a', \"a\")", "`match_all("), ("show match(\"a\", '(')", "bad regular expression")):
+            self.fails(wrong, right, code=2)
+        self.fails("show max(3)", "must be list, got number")
+        self.fails('show max(1, "a")', "different kinds")
+
+    def test_harmless_habits_are_accepted(self):
+        src = 'example up("a") is "A"\nfn up(s):\n  return s.upper()\nend up\nexample up("b") is "C"\nfor i in [1]:\n  if i == 1 then\n    show up("x")\n  elif i == 2:\n    show 2\n  else:\n    show 3\n  end if\nend for'
+        self.assertEqual(self.out(src), "X\n")
+        self.assertIn("1 example(s) passed, 1 failed", self.go(src, verb="test").stdout)
+        self.fails("example 1 is 1", "calls no function of this file", code=2)
+        self.fails("show 1:", "expected end of line", code=2)
+
     def test_variables_may_be_called_like_built_ins(self):
         self.assertEqual(self.out('let lines = lines("b\\na")\nshow lines |> sort(text -> text)\nfn f(lines, map = 2)\n  example f(["a"], map: 3) is 4\n  return len(lines) + map\nend f\nshow f(lines)'), "a\nb\n4\n")
 

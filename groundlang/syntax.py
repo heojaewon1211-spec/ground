@@ -45,7 +45,10 @@ for _ours, _theirs in {
     "lines(s)": "splitlines",
     "upper(s)": "toUpperCase",
     "lower(s)": "toLowerCase",
-    "find(regex, s)": "indexOf search",
+    "find(s, part)": "indexOf",
+    "match(s, 'regex')": "search",
+    "match_all(s, 'regex')": "find_all findall finditer matchAll",
+    "match_replace(s, 'regex', new)": "sub gsub",
     "s[from:to]": "substring substr",
     "map.key ?? default": "get",
     "read(path)` or `write(path, text)": "open",
@@ -190,10 +193,20 @@ def CONTINUES_TOK(tok):
     return CONTINUES if tok[0] in ("op", "kw") else ()
 
 
+def called(e):
+    """The names an expression calls, outermost first."""
+    if isinstance(e, tuple) and e and e[0] == "call" and e[2][0] in ("name", "field"):
+        yield e[2][-1]
+    if isinstance(e, (tuple, list)):
+        for x in e:
+            yield from called(x)
+
+
 class Parser:
     def __init__(self, toks):
         self.t, self.p = toks, 0
         self.examples = None  # a list while inside a function
+        self.loose = []       # examples written outside a function
 
     # -- helpers
     def at(self, *vals):
@@ -243,11 +256,17 @@ class Parser:
             elif self.at("="):
                 fix = "to compare use `==`; to define a new name use `let` or `var`"
             elif self.at("then"):
-                fix = "to give back the value write `return if c then a else b`; an `if` block has no `then`: its body starts on the next line and closes with `end if`"
+                fix = "to give back the value write `return if c then a else b`; the body of an `if` block starts on the next line and closes with `end if`"
             elif self.at(":", "{"):
-                fix = "blocks have no `:` or `{`; the body starts on the next line and closes with `end ...`"
+                fix = "the body of a block starts on the next line and closes with `end ...`"
             raise Problem("syntax", f"expected end of line, found {self.found()}", self.line(), fix)
         self.p += 1
+
+    def opened(self, *extra):
+        """The end of a line that opens a block. A closing `:` or `then` says nothing new, so it is allowed."""
+        if self.at(":", *extra) and self.t[self.p + 1][0] == "nl":
+            self.p += 1
+        self.eol()
 
     def skip_nl(self):
         while self.t[self.p][0] == "nl":
@@ -260,8 +279,16 @@ class Parser:
         while self.t[self.p][0] != "eof":
             if self.at("end"):
                 raise Problem("syntax", "`end` without an open block", self.line())
-            body.append(self.stmt(top=True))
+            s = self.stmt(top=True)
+            if s[0] != "skip":
+                body.append(s)
             self.skip_nl()
+        fns = {s[2]: s for s in body if s[0] == "fn"}
+        for ex in self.loose:  # an example outside a function belongs to the function it calls
+            owner = next((n for n in called(ex[1]) if n in fns), None)
+            if not owner:
+                raise Problem("syntax", "this `example` calls no function of this file", ex[0], "put it inside the function it is about, as the first line")
+            fns[owner][5].append(ex)
         return body
 
     def block(self, opened, label, stops=("end",)):
@@ -304,7 +331,7 @@ class Parser:
             self.need(")", "after the parameters")
             gives = self.kind() if self.take("->") else None
             effect = bool(self.take("effect"))
-            self.eol()
+            self.opened()
             self.examples = []
             body = self.block(line, name)
             examples, self.examples = self.examples, None
@@ -320,18 +347,18 @@ class Parser:
         if self.take("if"):
             arms, other = [], []
             cond = self.expr()
-            self.eol()
+            self.opened("then")
             body = self.block(line, "if", ("end", "elif", "else"))
             arms.append((cond, body))
             while self.at("elif"):
                 self.next()
                 cond = self.expr()
-                self.eol()
+                self.opened("then")
                 arms.append((cond, self.block(line, "if", ("end", "elif", "else"))))
             if self.take("else"):
                 if self.at("if"):
                     raise Problem("syntax", "`else if` is not a keyword", self.line(), "write `elif`")
-                self.eol()
+                self.opened()
                 other = self.block(line, "if")
             self.close("if", line)
             return ("if", line, arms, other)
@@ -341,7 +368,7 @@ class Parser:
                 names.append(self.name("after `,`"))
             self.need("in", "in a `for`")
             seq = self.expr()
-            self.eol()
+            self.opened()
             body = self.block(line, "for")
             self.close("for", line)
             return ("for", line, names, seq, body)
@@ -349,7 +376,7 @@ class Parser:
             cond = self.expr()
             self.need("upto", "after a `while` condition", "every `while` states its limit: `while cond upto 1000`")
             limit = self.expr()
-            self.eol()
+            self.opened()
             body = self.block(line, "while")
             self.close("while", line)
             return ("while", line, cond, limit, body)
@@ -381,7 +408,7 @@ class Parser:
             self.eol()
             return ("use", line, v if k == "raw" else v[0])
         if self.take("example"):
-            if self.examples is None:
+            if self.examples is None and not top:
                 raise Problem("syntax", "`example` belongs inside a function", line)
             call = self.expr()
             want = None
@@ -389,7 +416,7 @@ class Parser:
                 self.need("is", "in an example", "write `example f(1) is 2` or `example f(1) fails`")
                 want = self.expr()
             self.eol()
-            self.examples.append((line, call, want))
+            (self.loose if self.examples is None else self.examples).append((line, call, want))
             return ("skip", line)
         e = self.expr()
         if self.at("+=", "-=", "*=", "/="):

@@ -32,6 +32,8 @@ end down
 let table = {a: 1, b: "two", c: [1, 2, 3], d: none}
 """
 
+WORD = "'[a-z]+'"
+
 
 class Gen:
     def __init__(self, seed):
@@ -63,6 +65,8 @@ class Gen:
             lambda: f"hide({e()})[{e()}]", lambda: f"hide({e()})[{r.randint(0, 2)}:]", lambda: f"len(hide({e()}))", lambda: f"add({e()})", lambda: f"add({e()}, b: {e()})", lambda: f"both(hide({e()}), hide({e()}))",
             lambda: f"down(hide({r.randint(0, 5)}))", lambda: f"({e()} in hide({e()}))", lambda: f"[{e()}, {e()}]", lambda: f"{{k: {e()}, j: {e()}}}.k", lambda: f"text({e()})", lambda: f"number({e()})", lambda: f"(hide({e()}) matches '[a-z]\\d')",
             lambda: f"push(hide({e()}), {e()})", lambda: f"unique([{e()}, {e()}])",
+            lambda: f"find(hide({e()}), hide({e()}))", lambda: f"match(hide({e()}), hide({r.choice([WORD, e()])})).text", lambda: f"{r.choice(['min', 'max'])}({e()}, {e()})", lambda: f"max(hide({e()}))",
+            lambda: f"match_replace(hide({e()}), '[ab]', hide({e()}))", lambda: f"split(hide({e()}))",
         ])()
 
     def block(self, names, changing, pad, depth, loop):

@@ -49,6 +49,7 @@ page('fn','함수: `fn`, `example`, `return`','함수를 만듭니다. `end 함�
 ('함수와 예제','fn add(a, b)\n  example add(1, 2) is 3\n  example add("가", "나") is "가나"\n  return a + b\nend add\n\nshow add(10, 20)','run'),
 ('테스트 실행. 둘째 예제는 일부러 틀리게 적었습니다.','fn half(n)\n  example half(4) is 2.0\n  example half(6) is 2.0\n  example number("글자") fails\n  return n / 2\nend half','test'),
 ('인자의 종류와 기본값을 적을 수 있고, 부를 때 이름을 붙일 수 있습니다.','fn price(won: number, tax: number = 0, unit: text = "원") -> text\n  example price(100) is "100원"\n  return "{won + tax}{unit}"\nend price\n\nshow price(1000)\nshow price(1000, unit: " KRW", tax: 100)','run'),
+('예제는 함수 밖에 써도 됩니다.','example half(4) is 2\nfn half(n)\n  return n / 2\nend half\n\nshow half(10)','test'),
 ('종류가 틀리면 실행 전에 알려줍니다.','fn double(n: number)\n  example double(2) is 4\n  return n * 2\nend double\n\nshow double("2")','run'),
 ('`test --strong`은 코드를 조금씩 망가뜨려 보고, 예제가 못 알아채는 실수를 찾아줍니다.','fn adult(age)\n  example adult(30) is true\n  return age > 18\nend adult','test --strong'),
 ('예제가 없으면 실행되지 않습니다.','fn add(a, b)\n  return a + b\nend add\nshow add(1, 2)','run'))
@@ -59,6 +60,11 @@ page('lambda','짧은 함수: `->`','이름 없는 한 줄짜리 함수입니다
 ('기본 사용','show map([1, 2, 3], x -> x * 10)\nshow filter([1, 2, 3], x -> x > 1)\nlet add = (a, b) -> a + b\nshow add(2, 3)','run'))
 page('pipe','이어 넘기기: `|>`','왼쪽 값을 오른쪽 함수의 첫째 인자로 넘깁니다. `x |> f(a)`는 `f(x, a)`와 같습니다.','여러 단계를 읽는 순서대로 적을 때 씁니다. 줄을 바꿔 이어 써도 됩니다.',
 ('기본 사용','let result = [3, 1, 2, 3]\n  |> unique()\n  |> sort()\n  |> map(x -> x * 10)\n  |> join(", ")\nshow result','run'))
+page('pattern','글자 찾기: `find`, `match`','`find`는 글자의 위치를, `match`는 정규식에 맞는 부분을 찾습니다. 둘 다 찾을 대상이 먼저 옵니다.','정해진 글자를 찾을 때는 `find`, 숫자나 날짜처럼 모양으로 찾을 때는 `match`를 씁니다.',
+('`find`는 Python처럼 위치를 주고, 없으면 -1입니다.','show find("hello", "l")\nshow find("hello", "z")','run'),
+('`match`는 찾은 부분을 주고, 없으면 실패합니다.','let m = match("file12.txt", \'([a-z]+)(\\d+)\')\nshow m.text\nshow m.groups[1]\nshow match("file", \'\\d+\') ?? "숫자 없음"','run'),
+('모두 찾기와 바꾸기','show match_all("a1 b22", \'\\d+\') |> map(m -> m.text)\nshow match_replace("a1 b22", \'\\d+\', "#")','run'),
+('`find`에 정규식을 넣으면 알려줍니다.','show find("a1", \'\\d\')','run'))
 page('dot','점으로 부르기: `x.f()`','`x.f(a)`는 `f(x, a)`와 같습니다.','다른 언어에서 쓰던 습관대로 적어도 됩니다. 짧게 이어 부를 때 편합니다.',
 ('기본 사용','show "  Hello ".trim().lower()\nshow [3, 1, 2].sort().len()','run'),
 ('맵에서는 괄호가 없으면 항목을 읽습니다.','let p = {name: "민수"}\nshow p.name\nshow p.len()','run'))
@@ -81,7 +87,7 @@ page('settle','추측 확정: `settle`, `by`','증거를 대고 추측 표시를
 ('증거가 없으면','let rate = guess 1400 because "확인 전"\nshow settle rate by ""','run'))
 page('operators','연산자','계산, 비교, 논리 연산자입니다.','`and`, `or`, `not`은 글자로 씁니다. `n += 1`처럼 줄여 쓸 수 있습니다. 비교는 이어 쓸 수 없어서 `1 < x and x < 5`처럼 적습니다.',
 ('계산과 비교','show 7 + 2 * 3\nshow 7 / 2\nshow 7 // 2\nshow 7 % 2\nshow 3 != 4\nshow 1 < 2 and not false\nshow "a" not in ["b"]','run'),
-('`matches`는 정규식과 맞는지 봅니다.','show "file12.txt" matches \'\\d+\'\nshow find(\'\\d+\', "file12.txt").text','run'))
+('`matches`는 정규식과 맞는지 봅니다.','show "file12.txt" matches \'\\d+\'','run'))
 page('use','파일 나누기: `use`','옆에 있는 다른 `.gnd` 파일의 함수와 `let` 값을 가져옵니다.','여러 프로그램이 같은 함수를 쓸 때 씁니다. 아래 예는 같은 폴더에 `lib.gnd`가 있을 때입니다.',
 ('`lib.gnd`를 가져와 쓰기','use "lib.gnd"\nshow double(LIMIT)','run'))
 page('system','파일과 명령: `read`, `write`, `run`','파일을 읽고 쓰고, 다른 프로그램을 실행합니다.','자동화 스크립트에 씁니다. `run`은 명령을 목록으로 받아 셸을 거치지 않으므로, 이름에 공백이나 특수문자가 있어도 안전합니다.',

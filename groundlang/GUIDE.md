@@ -1,8 +1,8 @@
 # Ground in one page
 
-Ground looks like Python with `end`. It refuses unverified habits: guesses are marked, pure functions carry examples, failures are never silent.
+Ground is Python, except for what this page says. A word you know from Python means the same here, or does not exist and the error names the right one.
 
-`ground run FILE [ARGS]`, `ground test FILE` (runs the examples), `ground check --json FILE`, `ground -c 'show 1 + 1'`. All problems are listed at once, each with a `fix:` line. Exit codes: 0 fine, 1 failed while running, 2 problems found and nothing ran.
+`ground test FILE` (finds every problem, runs the examples), `ground run FILE [ARGS]`, `ground check --json FILE`, `ground -c 'show 1 + 1'`. All problems are listed at once, each with a `fix:` line. Exit codes: 0 fine, 1 failed while running, 2 problems found and nothing ran.
 
 ```
 let LIMIT = 3                            # cannot change
@@ -10,7 +10,7 @@ var total = 0                            # can change
 total += 1
 
 fn area(w: number, h: number = 1) -> number   # kinds and defaults are optional
-  example area(2, 3) is 6                # a pure function needs at least one example
+  example area(2, 3) is 6                # a function without `effect` needs at least one example
   example area(2) is 2
   return w * h
 end area                                 # `end` repeats what it closes
@@ -18,7 +18,7 @@ end area                                 # `end` repeats what it closes
 fn first_number(s)
   example first_number("a 42") is 42
   example first_number("none") fails     # an expected failure
-  return number(find('\d+', s).text)
+  return number(match(s, '\d+').text)
 end first_number
 
 fn main() effect                         # effect: may use files, commands, show
@@ -55,20 +55,22 @@ main()
 - `"..."` fills in `{expr}` (`"{}"` and `"{"` alone are plain text) and knows `\n \t \" \\ \{ \}`. `'...'` is raw: use it for regular expressions.
 - `+ - * / // %`, `+= -= *= /=`, `and or not`, `in`, `not in`. No `**`, no chained comparisons.
 - `if c then a else b` is the expression form. Put it in parentheses inside a larger expression.
-- `use "lib.gnd"` at the top brings in the functions and `let` values of a file next to this one.
-- `require condition, "message"` stops with a message.
 - `x -> x + 1` and `(a, b) -> a + b` are short functions. They hold one expression.
+- `require condition, "message"` stops with a message.
+- `use "lib.gnd"` at the top brings in the functions and `let` values of a file next to this one.
 - A name is defined once per function: change a `var` with `=`. A variable may share its name with a built-in: `let lines = lines(s)` works, and `lines(x)` still calls the built-in. `fn` only at the top level, and a value is given back only by `return`.
 - `xs[0]`, `xs[-1]`, `xs[1:3]`, `m.key`, `m["key"]`, `m.key = 1`. Lists and maps are shared when assigned, not copied.
 - Kinds: `text number bool list map function any`, `[text]` for a list of texts, `text?` for text or none.
 
 ## Built-in functions
 
+The value worked on always comes first, so `f(x, a)` and `x.f(a)` are the same.
+
 Pure
-- Text: `len text trim lower upper lines split(s, sep) join(list, sep) replace(s, old, new) starts(s, x) ends(s, x) repeat(s, n) slice`
-- Patterns: `s matches 're'`, `find('re', s)` gives `{text, groups, at}` or fails, `find_all('re', s)` gives a list of those, `sub('re', new, s)`, `escape(s)`, `glob_match(path, pattern)`
-- Numbers: `number(text)` or fails, `abs round(n, digits) range(to) range(from, to)`
-- Lists: `push(list, x)` changes the list. The rest return new ones: `map filter any all sort(list, x -> key) unique reverse sum min max`
+- Text: `len text trim lower upper lines split(s, sep) join(list, sep) replace(s, old, new) starts(s, x) ends(s, x) repeat(s, n) slice`, `find(s, part)` gives the position or -1. `split(s)` splits on spaces, `split(s, "")` into characters.
+- Regular expressions: `s matches 're'` is true or false, `match(s, 're')` gives `{text, groups, at}` or fails, `match_all(s, 're')` gives a list of those, `match_replace(s, 're', new)`, `escape(s)`. Also `glob_match(path, pattern)`.
+- Numbers: `number(text)` or fails, `abs round(n, digits) range(to) range(from, to)`, `min max` of a list or of several values
+- Lists: `push(list, x)` changes the list. The rest return new ones: `map filter any all sort(list, x -> key) unique reverse sum`
 - Maps: `keys values has(map, key)`
 - Other: `kind(x) hash(text) json_parse(text) json_text(x) seconds(iso_time) basename dirname path_join(a, b) relative(path, base)`
 

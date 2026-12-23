@@ -1,5 +1,6 @@
 """Loading files, and finding every static problem before anything runs."""
 import os
+import re
 
 from . import builtin as B
 from .syntax import FOREIGN, Problem, parse
@@ -169,6 +170,7 @@ def infer(e, names, unit):
 TRUTH = {"list": "write `len(x) > 0`", "text": 'write `x != ""`', "map": "write `len(x) > 0`", "none": "write `x != none`", "number": "write `x != 0`"}
 
 
+REGEX = re.compile(r"\\[dDwWsSbB]|\.[*+]|\[\^?\w-\w")  # what only a regular expression would contain
 OWN = "\u00b7"  # added to a variable that has the name of a built-in; it cannot be typed, so it never clashes
 
 
@@ -387,8 +389,10 @@ class Checker:
                 except ValueError as p:
                     self.u.note(line, "arguments", *p.args)
                     return
-                if name in ("find", "find_all", "sub"):
-                    self.pattern(args[0])
+                if name in ("match", "match_all", "match_replace"):
+                    self.pattern(args[1])
+                elif name == "find" and any(a[0] == "lit" and isinstance(a[2], str) and REGEX.search(a[2]) for a in args):
+                    self.u.note(line, "pattern", "`find` looks for plain text, but this is a regular expression", "write `match(text, '...')`, which gives {text, groups, at}; for the position alone add `.at`")
                 self.argument_kinds(f, name, args, line)
         elif k == "bin":
             self.expr(e[3])

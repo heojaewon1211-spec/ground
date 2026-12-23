@@ -121,7 +121,7 @@ pure("c", name="len")(len)
 pure("a", name="text")(text)
 pure("a", name="kind")(kind)
 pure("t", name="lines")(lambda s: s.splitlines())
-pure("tt", name="split")(lambda s, d: s.split(d) if d else list(s))
+pure("tt", 1, name="split")(lambda s, d=None: s.split() if d is None else s.split(d) if d else list(s))
 pure("lt", name="join")(lambda xs, d: d.join(text(x) for x in xs))
 pure("t", name="trim")(str.strip)
 pure("t", name="lower")(str.lower)
@@ -169,21 +169,28 @@ def number(s):
         raise Failure(f"number: {text(s)[:40]!r} is not a number") from None
 
 
-@pure("tt")
-def find_all(pattern, s):
-    return [{"text": m.group(0), "groups": [g if g is not None else "" for g in m.groups()], "at": m.start()} for m in rx(pattern).finditer(s)]
-
-
-@pure("tt")
-def find(pattern, s):
-    m = rx(pattern).search(s)
-    if not m:
-        raise Failure(f"find: {pattern!r} is not in the text")
+def found(m):
     return {"text": m.group(0), "groups": [g if g is not None else "" for g in m.groups()], "at": m.start()}
 
 
+pure("tt", name="find")(str.find)  # as in Python: the position, or -1
+
+
+@pure("tt")
+def match(s, pattern):
+    m = rx(pattern).search(s)
+    if not m:
+        raise Failure(f"match: {pattern!r} is not in the text")
+    return found(m)
+
+
+@pure("tt")
+def match_all(s, pattern):
+    return [found(m) for m in rx(pattern).finditer(s)]
+
+
 @pure("ttt")
-def sub(pattern, new, s):
+def match_replace(s, pattern, new):
     return rx(pattern).sub(lambda m: new, s)
 
 
@@ -207,11 +214,19 @@ def unique(xs):
 
 
 def extreme(name, f):
-    @pure("l", name=name)
-    def _(xs):
-        if not xs:
+    """`max(list)` or `max(a, b, ...)`, as in Python."""
+    def g(*args):
+        if len(args) == 1:
+            wants(name, "l", args)
+            args = args[0]
+        if not args:
             raise Failure(f"{name}: the list is empty")
-        return f(xs)
+        try:
+            return f(args)
+        except TypeError:
+            raise bug(f"{name}: the values are of different kinds and have no order", f"for the {name} by a key write `sort(xs, x -> x.name)[{0 if name == 'min' else -1}]`") from None
+    g.arity, g.bname, g.spec = (1, 255), name, "a" * 255
+    PURE[name] = g
 
 
 extreme("min", min)
@@ -382,11 +397,11 @@ def push(xs, v):
 # What each built-in returns, where that is always the same kind.
 RESULT = {}
 for _kind, _names in {
-    "number": "len sum abs round number seconds mtime size now",
-    "text": "text kind join trim lower upper replace repeat escape hash basename dirname path_join relative json_text sub read env cwd home absolute stdin",
+    "number": "len find sum abs round number seconds mtime size now",
+    "text": "text kind join trim lower upper replace repeat escape hash basename dirname path_join relative json_text match_replace read env cwd home absolute stdin",
     "bool": "starts ends has any all glob_match exists is_file",
-    "list": "lines split keys values reverse map filter range find_all sort unique push read_jsonl files args",
-    "map": "find run",
+    "list": "lines split keys values reverse map filter range match_all sort unique push read_jsonl files args",
+    "map": "match run",
 }.items():
     for _name in _names.split():
         RESULT[_name] = _kind

@@ -79,8 +79,8 @@ ground run 파일.gnd
 
 | 분류 | 함수 |
 |---|---|
-| 글자 | `len` `text` `trim` `lower` `upper` `lines` `split` `join` `replace` `starts` `ends` `repeat` `slice` |
-| 패턴 | `find` `find_all` `sub` `escape` `glob_match` |
+| 글자 | `len` `text` `trim` `lower` `upper` `lines` `split` `join` `replace` `find` `starts` `ends` `repeat` `slice` |
+| 패턴 | `match` `match_all` `match_replace` `escape` `glob_match` |
 | 숫자 | `number` `abs` `round` `range` `sum` `min` `max` |
 | 목록 | `push` `map` `filter` `any` `all` `sort` `unique` `reverse` |
 | 맵 | `keys` `values` `has` |
@@ -96,6 +96,16 @@ ground run 파일.gnd
 
 키워드 전체: `fn` `effect` `example` `is` `fails` `end` `let` `var` `if` `then` `elif` `else` `for` `in` `while` `upto` `return` `break` `continue` `show` `require` `use` `and` `or` `not` `matches` `guess` `because` `settle` `by` `try` `true` `false` `none`
 
+## 버전 0.3에서 달라진 점
+
+Python에서 온 단어는 Python과 같은 뜻으로만 씁니다. 뜻이 다르면 AI가 오류 없이 틀린 답을 만들기 때문입니다.
+
+- `find(s, "a")`는 위치를 돌려주고, 없으면 -1입니다. 0.2의 `find`(정규식)는 `match`가 됐습니다.
+- 정규식 함수는 `match`, `match_all`, `match_replace`이고, 대상 글자가 먼저 옵니다. 0.2의 `find_all`, `sub`는 없어졌고, 쓰면 새 이름을 알려줍니다.
+- `max(a, b)`, `min(a, b)`, 빈칸으로 나누는 `split(s)`
+- `example`을 함수 밖에 써도 됩니다. 부르는 함수를 찾아 연결합니다.
+- 블록을 여는 줄 끝의 `:`과 `then`을 허용합니다.
+
 ## 버전 0.2에서 달라진 점
 
 | | 0.1 | 0.2 |
@@ -105,7 +115,7 @@ ground run 파일.gnd
 | 글자와 맵 6만 번 처리 | 0.40초 | 0.10초 |
 | 작은 AI(Claude Haiku)가 문법서만 읽고 한 번에 맞힌 과제 | 24개 중 15개 | 24개 중 21개 |
 
-시간은 프로그램 시작까지 포함한 값입니다. `guess`를 쓰는 프로그램은 추적이 필요해서 0.1과 비슷한 속도로 돕니다. AI 시험은 언어를 고칠 때 쓰지 않은 과제 8개를 3번씩 풀게 한 것입니다. 표본이 작으니 대략의 경향으로만 보세요.
+시간은 프로그램 시작까지 포함한 값입니다. `guess`를 쓰는 프로그램은 추적이 필요해서 훨씬 느립니다(30만 번 반복에 약 0.75초). AI 시험은 언어를 고칠 때 쓰지 않은 과제 8개를 3번씩 풀게 한 것입니다. 표본이 작으니 대략의 경향으로만 보세요.
 
 - 다른 언어의 습관 허용: `s.trim()`, `xs[1:3]`, `n += 1`, `7 // 2`, 내장 함수와 같은 변수 이름
 - 인자의 종류, 기본값, 이름 붙인 인자

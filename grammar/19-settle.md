@@ -37,4 +37,4 @@ a.gnd:2: failure: the evidence for `settle` is empty
 
 ---
 
-[← 이전: 추측이 따라가는 범위](17-guess-flow.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 연산자 →](19-operators.md)
+[← 이전: 추측이 따라가는 범위](18-guess-flow.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 연산자 →](20-operators.md)
