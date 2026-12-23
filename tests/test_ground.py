@@ -245,6 +245,15 @@ class Language(unittest.TestCase):
     def test_words_that_are_names_inside_a_line(self):
         self.assertEqual(self.out('fn span(start: number, end: number)\n  example span(1, end: 3) is 2\n  return end - start\nend span\nvar end = 5\nend += 1\nend = end + 1\nlet use = "x"\nshow "{end} {use}"\nfor other in [1]\n  show other\nend for\nshow map([1], end -> end + 1)\nshow span(1, 2)'), "7 x\n1\n2\n1\n")
 
+    def test_no_twins_and_rules_inside(self):
+        head = 'shape Row = {item: text, n: int where n > 0, m: int?}\n'
+        for guess in ("", 'let g = guess 1 because "x"\n'):
+            self.fails(head + guess + 'show [{item: "a", n: 1}, {item: "a", n: 2}] as [Row by item]', 'item 1 and item 2 have the same `item`: "a"')
+            self.fails(head + guess + 'show [{item: "a", n: 0}] as [Row]', "item 1 breaks the rule `n > 0` of Row")
+        self.assertEqual(self.out(head + 'let r: [Row by item] = [{item: "a", n: 1}, {item: "b", n: 1}]\nshow len(r)\nshow all([true, 1 < 2])\nshow any([false])\nshow all([1], x -> x > 0)'), "2\ntrue\nfalse\ntrue\n")
+        self.fails(head + 'show [] as [Row by itm]', "did you mean `item`?", code=2)
+        self.fails('show [] as [text by itm]', "have no part", code=2)
+
     def test_upto_needs_a_number(self):
         self.fails('show 1 upto "x"', "`upto` needs a number", code=2)
         for guess in ("", 'let g = guess 1 because "x"\n'):
@@ -316,6 +325,8 @@ class Language(unittest.TestCase):
         for option in ("--allow-net=example.com", "--allow-net=127.0.0.1:1", "--allow-net=*.0.0.1"):
             r = go(f'let u = "{at}/ok"\nshow fetch(u) ?? "none"', option)
             self.assertEqual((r.returncode, r.stdout), (0, "안녕\n") if option.endswith("*.0.0.1") else (1, ""), option)
+        for trick in (f"http://127.0.0.1@localhost:{server.server_port}/ok", f"http://localhost:{server.server_port}@127.0.0.1/ok", "http://127.0.0.1 .x/ok", "//127.0.0.1/ok"):
+            self.assertIn("not a web address", go(f'let u = "{trick}"\nshow fetch(u) ?? "none"', "--allow-net=127.0.0.1").stderr, trick)
         self.assertIn("not a web address", go('let u = "file:///etc/passwd"\nshow fetch(u) ?? "none"', "--allow-net").stderr)
 
     def test_needs(self):

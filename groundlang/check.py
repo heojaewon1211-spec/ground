@@ -29,8 +29,8 @@ class Unit:
         self.src = src
         self.lines = self.src.splitlines()
         try:
-            body, self.shapes, named = parse(self.src)
-            own = [s for s in self.shapes.values() if s.rule]
+            body, parsed = parse(self.src)
+            self.shapes = parsed.shapes
             self.body = separate(body)
         except Problem as p:
             p.file = p.file or self
@@ -62,24 +62,35 @@ class Unit:
                 f = Function(s, self)
                 self.fns[s[2]] = f
                 self.own.append(f)
-        self.name_shapes(named)
-        for name, shape in self.shapes.items():
-            if shape in own:
-                shape.name = name
-                self.set_rule(shape)
-                shape.name = None
+        self.settle_kinds(parsed)
         Checker(self).run()
 
-    def set_rule(self, shape):
+    def settle_kinds(self, parsed):
+        """Fill in what kinds need the whole file for: names, `where` and `by`."""
+        self.name_shapes(parsed.named)
+        for shape in parsed.ruled:
+            for rule in shape.rules:
+                self.set_rule(shape, rule)
+        for kind, line in parsed.keyed:
+            if not kind.item.fields or kind.key not in kind.item.fields:
+                self.note(line, "undefined", f"`by {kind.key}`: the items have no part `{kind.key}`", near(kind.key, kind.item.fields or ()) or "write `[Row by name]`, where `shape Row = {name: text}`")
+
+    def set_rule(self, shape, rule):
         """Check a `where` and make it a function. It sees the parts of the map and the pure built-ins, nothing else."""
-        line, cond, _, _ = shape.rule
+        line, cond, _, _ = rule
         cond = apart(cond, set(shape.fields) & (set(B.PURE) | set(B.EFFECT)))
         look = Checker(self, {k + OWN if k in B.PURE or k in B.EFFECT else k: f for k, f in shape.fields.items()})
         look.condition(cond, "a `where`")
         from .machine import Machine
         run = Machine().expr(cond, self)
-        shape.rule[2] = lambda v: run({**v, **{k + OWN: x for k, x in v.items() if k in B.PURE or k in B.EFFECT}})
-        shape.rule[3] = self.lines[line - 1].split("where", 1)[-1].split("#")[0].strip()
+        rule[2] = lambda v: run({**v, **{k + OWN: x for k, x in v.items() if k in B.PURE or k in B.EFFECT}})
+        said, depth = self.lines[line - 1].split("where", 1)[-1].split("#")[0].strip(), 0
+        for i, c in enumerate(said):
+            depth += (c in "([{") - (c in ")]}")
+            if depth < 0 or c == "," and not depth:
+                said = said[:i]
+                break
+        rule[3] = said.strip()
 
     def name_shapes(self, named):
         for spec, line in named:

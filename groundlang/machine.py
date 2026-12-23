@@ -615,7 +615,7 @@ class Machine:
 
             def change(fr):
                 v, why = strip(a(fr))
-                return wrap(B.convert(v, spec), why)
+                return wrap(B.read_as(v, spec), why)
             return change
         if k == "guess":
             a, b = self.expr(e[2], u), self.expr(e[3], u)

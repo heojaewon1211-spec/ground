@@ -144,8 +144,8 @@ pure("n", name="abs")(abs)
 pure("nn", 1, name="round")(lambda x, d=0: round(x, int(d)) if d else round(x))
 pure("lf", name="map")(lambda xs, f: [f(x) for x in xs])
 pure("lf", name="filter")(lambda xs, f: [x for x in xs if truth(f(x), "filter")])
-pure("lf", name="any")(lambda xs, f: any(truth(f(x), "any") for x in xs))
-pure("lf", name="all")(lambda xs, f: all(truth(f(x), "all") for x in xs))
+pure("lf", 1, name="any")(lambda xs, f=lambda x: x: any(truth(f(x), "any") for x in xs))
+pure("lf", 1, name="all")(lambda xs, f=lambda x: x: all(truth(f(x), "all") for x in xs))
 pure("t", name="escape")(lambda s: re.escape(s))
 pure("t", name="hash")(lambda s: hashlib.sha256(s.encode("utf-8", "surrogateescape")).hexdigest()[:16])
 pure("tt", name="glob_match")(lambda path, pattern: fnmatch.fnmatch(path, pattern))
@@ -672,7 +672,7 @@ def kind_text(spec, inside=False):
     if spec.name:
         out = spec.name
     elif spec.item:
-        out = f"[{kind_text(spec.item)}]"
+        out = f"[{kind_text(spec.item)}" + (f" by {spec.key}]" if spec.key else "]")
     elif spec.fields is not None:
         out = "{" + ", ".join(f"{k}: {kind_text(f)}" for k, f in spec.fields.items()) + "}"
     elif spec.choices:
@@ -689,12 +689,22 @@ def sample(v):
 
 def keeps_rule(v, spec, what):
     """The `where` of a shape."""
-    line, _, holds, said = spec.rule
-    r = holds({**dict.fromkeys(spec.fields), **v})
-    if kind(r) != "bool":
-        raise bug(f"the `where` of a shape must be true or false, got {kind(r)}")
-    if not r:
+    for _, _, holds, said in spec.rules:
+        r = holds({**dict.fromkeys(spec.fields), **v})
+        if kind(r) != "bool":
+            raise bug(f"the `where` of a shape must be true or false, got {kind(r)}")
+        if r:
+            continue
         raise Failure(f"{what} breaks the rule `{said}` of {spec.name or 'its shape'}: {', '.join(f'{k}={sample(v.get(k))}' for k in list(spec.fields)[:6])}")
+
+
+def no_twins(xs, key, at):
+    seen = {}
+    for i, x in enumerate(xs, 1):
+        k = text(x.get(key))
+        if k in seen:
+            raise Failure(f"{at}item {seen[k]} and item {i} have the same `{key}`: {sample(x.get(key))}")
+        seen[k] = i
 
 
 def check_kind(v, spec, what):
@@ -713,12 +723,14 @@ def check_kind(v, spec, what):
     if spec.item and spec.item.base != "any":
         for i, x in enumerate(v):
             check_kind(x, spec.item, f"{what}, item {i + 1}")
+        if spec.key:
+            no_twins(v, spec.key, f"{what}: ")
     for name, part in (spec.fields or {}).items():
         if name in v:
             check_kind(v[name], part, f"{what}, `{name}`")
         elif not part.optional:
             raise Failure(f"{what} has no `{name}`; it has: {', '.join(map(str, list(v)[:12])) or 'nothing'}", near(name, v))
-    if spec.rule:
+    if spec.rules:
         keeps_rule(v, spec, what)
     return v
 
@@ -729,8 +741,99 @@ def near(name, options):
     return f"did you mean `{m[0]}`?" if m else None
 
 
+class Unusual(Exception):
+    """The quick way does not know what to do with this value; `convert` decides and words the error."""
+
+
+GOOD_DAYS = set()
+
+
+def quick(spec):
+    """A function that converts the usual values of a kind and raises Unusual for all others."""
+    if spec.quick:
+        return spec.quick
+    spec.quick = lambda v: spec.quick(v)  # a shape can contain itself
+    base, item, fields, optional = spec.base, spec.item, spec.fields, spec.optional
+    low, high = (-math.inf if spec.low is None else spec.low), (math.inf if spec.high is None else spec.high)
+    if base == "number":
+        whole = spec.form == "int"
+
+        def go(v):
+            if v.__class__ is str:
+                if "_" in v:
+                    raise Unusual
+                try:
+                    v = int(v)
+                except ValueError:
+                    try:
+                        v = float(v) if "." in v and not whole else None
+                    except ValueError:
+                        raise Unusual from None
+            if (v.__class__ is int or v.__class__ is float and not whole) and low <= v <= high:
+                return v
+            raise Unusual
+    elif base == "text" and spec.plain():
+        def go(v):
+            if v.__class__ is str:
+                return v
+            raise Unusual
+    elif base == "text" and (spec.choices or spec.form == "date"):
+        known, date = GOOD_DAYS if spec.form == "date" else set(spec.choices), spec.form == "date"
+
+        def go(v):
+            if v.__class__ is str:
+                if v in known:
+                    return v
+                if date and day(v):
+                    if len(known) < 20000:
+                        known.add(v)
+                    return v
+            raise Unusual
+    elif item and not spec.key:
+        one = quick(item)
+
+        def go(v):
+            if v.__class__ is list:
+                return [one(x) for x in v]
+            raise Unusual
+    elif fields is not None and not spec.rules:
+        parts = [(k, quick(f)) for k, f in fields.items()]
+
+        def go(v):
+            if v.__class__ is not dict:
+                raise Unusual
+            out = v.copy()
+            try:
+                for k, one in parts:
+                    out[k] = one(v[k])
+            except KeyError:
+                raise Unusual from None
+            return out
+    else:
+        def go(v):
+            try:
+                return convert(v, spec)
+            except Failure:
+                raise Unusual from None
+    if optional and base != "any":
+        need = go
+
+        def go(v):
+            return None if v is None or v == "" else need(v)
+    spec.quick = go
+    return go
+
+
+def read_as(v, spec):
+    """`value as KIND`"""
+    try:
+        return quick(spec)(v)
+    except (Unusual, RecursionError):
+        return convert(v, spec)
+
+
 def convert(v, spec, at=""):
-    """`value as KIND`: read text as the kind that was asked for, and refuse everything that does not fit."""
+    """Read a value as the kind that was asked for, and refuse everything that does not fit, with the place."""
     if spec.base == "any":
         return v
     base = spec.base
@@ -757,14 +860,17 @@ def convert(v, spec, at=""):
         raise Failure(f"{at or 'the value'} must be {kind_text(spec)}, got {sample(v)}")
     if spec.item:
         part = spec.item
-        return [convert(x, part, f"{at}, item {i}" if at else f"item {i}") for i, x in enumerate(v, 1)]
+        out = [convert(x, part, f"{at}, item {i}" if at else f"item {i}") for i, x in enumerate(v, 1)]
+        if spec.key:
+            no_twins(out, spec.key, at and at + ": ")
+        return out
     if spec.fields is not None:
         out = dict(v)
         for name, part in spec.fields.items():
             if name not in v and not part.optional:
                 raise Failure(f"{at or 'the value'} has no `{name}`; it has: {', '.join(map(str, list(v)[:12])) or 'nothing'}", near(name, v))
             out[name] = convert(v.get(name), part, f"{at}, `{name}`" if at else f"`{name}`")
-        if spec.rule:
+        if spec.rules:
             keeps_rule(out, spec, at or "the value")
         return out
     return v

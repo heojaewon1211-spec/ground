@@ -95,7 +95,8 @@ def host_of(url):
     from urllib.parse import urlsplit
     try:
         parts = urlsplit(url)
-        if parts.scheme not in ("http", "https") or not parts.hostname:
+        # `http://a.com\\@b.com` and the like: programs disagree about which host that is
+        if parts.scheme not in ("http", "https") or not parts.hostname or "@" in parts.netloc or any(c in "\\\"<>" or c <= " " for c in url):
             return None
         return parts.hostname + (f":{parts.port}" if parts.port else "")
     except ValueError:

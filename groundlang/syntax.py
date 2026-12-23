@@ -89,16 +89,18 @@ ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "0": "\0", "\\": "\\", '"': '"', "{"
 
 class Kind:
     """A declared kind: `[text]`, `text?`, `number 0..100`. Not a tuple, so that nothing mistakes it for a piece of program."""
-    __slots__ = ("base", "optional", "item", "low", "high", "form", "choices", "fields", "name", "rule")
+    __slots__ = ("base", "optional", "item", "low", "high", "form", "choices", "fields", "name", "rules", "quick", "key")
 
     def __init__(self, base, optional=False, item=None, low=None, high=None, form=None, choices=None, fields=None, name=None):
         self.base, self.optional, self.item, self.low, self.high = base, optional, item, low, high
         self.form, self.choices, self.fields, self.name = form, choices, fields, name
-        self.rule = None  # [line, condition, function, its text]: what must hold between the parts
+        self.quick = None  # see `quick` in builtin.py
+        self.rules = []   # [line, condition, function, its text]: what must hold between the parts of a map
+        self.key = None   # the part that no two items of a list may share
 
     def become(self, other):
         """Take the meaning of a shape, but keep the own `?`."""
-        for part in ("base", "item", "low", "high", "form", "choices", "fields", "rule"):
+        for part in ("base", "item", "low", "high", "form", "choices", "fields", "rules", "key"):
             setattr(self, part, getattr(other, part))
         self.optional = self.optional or other.optional
 
@@ -282,6 +284,7 @@ class Parser:
         self.loose = []       # examples written outside a function
         self.promises = None  # `ensures` lines, likewise
         self.kinds = {}       # `var` names with a declared kind
+        self.rules, self.ruled, self.keyed = [], [], []  # `where` and `by` in kinds
         self.shapes, self.named = {}, []  # what `shape` lines define, and where shapes are used
 
     # -- helpers
@@ -518,7 +521,9 @@ class Parser:
                 at = self.next()[2]
                 if shape.fields is None:
                     raise Problem("syntax", "`where` compares the parts of a map", at, "write `shape Trip = {start: date, end: date} where start <= end`")
-                shape.rule = [at, self.expr(), None, ""]
+                shape.rules.append([at, self.expr(), None, ""])
+                if shape not in self.ruled:
+                    self.ruled.append(shape)
             self.eol()
             return ("skip", line)
         if self.take("ensures"):
@@ -562,9 +567,16 @@ class Parser:
         k, v, line = self.next()
         if v == "[" and k == "op":
             out = Kind("list", item=self.kind())
+            if self.take("by"):
+                out.key = self.name("after `by`")
+                self.keyed.append((out, line))
             self.need("]", "to close the kind of a list")
         elif v == "{" and k == "op":
+            outer, self.rules = self.rules, []
             out = Kind("map", fields=dict(self.items("}", self.part)))
+            out.rules, self.rules = self.rules, outer
+            if out.rules:
+                self.ruled.append(out)
         elif k in ("str", "raw"):
             self.p -= 1
             choices = []
@@ -606,6 +618,8 @@ class Parser:
         self.need(":", "after the name of a part", "write `{name: text, age: int 0..}`")
         kind = self.kind()
         kind.optional = kind.optional or bool(optional)
+        if self.t[self.p][:2] == ("name", "where"):
+            self.rules.append([self.next()[2], self.expr(), None, ""])
         return v, kind
 
     def as_kind(self, e):
@@ -773,7 +787,7 @@ class Parser:
                 out.append(part)
             else:
                 sub = Parser(soften(part, False))
-                sub.named = self.named
+                sub.named, sub.ruled, sub.keyed = self.named, self.ruled, self.keyed
                 out.append(sub.expr())
                 sub.skip_nl()
                 if sub.t[sub.p][0] != "eof":
@@ -817,4 +831,4 @@ def soften(toks, line_start=True):
 
 def parse(src):
     p = Parser(soften(tokenize(src)))
-    return p.program(), p.shapes, p.named
+    return p.program(), p

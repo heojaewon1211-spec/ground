@@ -28,7 +28,7 @@ def value(spec, seen, r, depth=0):
         maps = [x for x in seen if isinstance(x, dict)]
         for _ in range(20):
             made = {k: value(f, [m[k] for m in maps if k in m], r, depth + 1) for k, f in spec.fields.items()}
-            if not spec.rule or spec.rule[2](made) is True:
+            if all(rule[2](made) is True for rule in spec.rules):
                 break
         return made
     if spec is not None and spec.choices:
@@ -57,6 +57,8 @@ def value(spec, seen, r, depth=0):
         return r.choice(["", " ", "a", "0", "-1", "é", s, s, s + s, s[1:], s[:-1], " " + s, s.upper(), "".join(r.sample(s, len(s)))])
     inner = [y for x in seen if isinstance(x, list) for y in x]
     items = [value(spec.item, inner, r, depth + 1) for _ in range(r.choice([0, 1, 1, 2, 2, 3, 5, 8]))]
+    if spec.key:
+        return list({text(x[spec.key]): x for x in items}.values())
     return items + items[:1] if items and r.random() < 0.3 else items
 
 

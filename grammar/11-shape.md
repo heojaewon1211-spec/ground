@@ -72,6 +72,22 @@ a.gnd:4: failure: the value breaks the rule `start <= end` of Trip: start="2026-
     4 | show {start: "2026-05-11", end: "2026-05-01"} as Trip
 ```
 
+한 줄에 하나씩만 있어야 하는 자료는 `by`로 적습니다. 같은 것이 두 번 나오면 멈춥니다.
+
+```
+shape Stock = {item: text, count: int 0..}
+
+let rows = csv_parse("item,count\n펜,30\n컵,5\n펜,30\n") as [Stock by item]
+show sum(map(rows, r -> r.count))
+```
+
+출력 (문제를 알림)
+
+```
+a.gnd:3: failure: item 1 and item 3 have the same `item`: "펜"
+    3 | let rows = csv_parse("item,count\n펜,30\n컵,5\n펜,30\n") as [Stock by item]
+```
+
 함수에도 씁니다.
 
 ```

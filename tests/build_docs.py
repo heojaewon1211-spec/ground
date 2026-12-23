@@ -66,6 +66,7 @@ page('shape','자료의 모양: `shape`','표나 JSON에 어떤 칸이 있고 �
 ('값이 이상하면 몇 번째 자료의 어느 칸인지 알려줍니다.','shape Row = {name: text, hours: number 0..80}\n\nlet rows = csv_parse("name,hours\\n민수,8\\n지우,-20\\n") as [Row]\nshow sum(map(rows, r -> r.hours))','run'),
 ('칸 이름을 잘못 쓰면 실행하기 전에 찾습니다.','shape Row = {name: text, hours: number 0..80}\n\nlet rows = read_csv("hours.csv") as [Row]\nshow map(rows, r -> r.huors)','run'),
 ('칸 사이의 관계는 `where`로 적습니다.','shape Trip = {start: date, end: date} where start <= end\n\nshow {start: "2026-05-01", end: "2026-05-11"} as Trip\nshow {start: "2026-05-11", end: "2026-05-01"} as Trip','run'),
+('한 줄에 하나씩만 있어야 하는 자료는 `by`로 적습니다. 같은 것이 두 번 나오면 멈춥니다.','shape Stock = {item: text, count: int 0..}\n\nlet rows = csv_parse("item,count\\n펜,30\\n컵,5\\n펜,30\\n") as [Stock by item]\nshow sum(map(rows, r -> r.count))','run'),
 ('함수에도 씁니다.','shape Item = {name: text, price: number 0..}\n\nfn total(items: [Item]) -> number\n  example total([{name: "펜", price: 3}]) is 3\n  return sum(map(items, x -> x.price))\nend total\n\nshow total([{name: "가방", price: 40}, {name: "컵", price: 8}])','run'))
 page('ensures','함수의 약속: `ensures`','함수가 돌려주는 값이 항상 지켜야 할 조건을 적습니다. `result`가 돌려주는 값입니다.','예제가 미처 생각하지 못한 입력에서 틀리는 함수를 찾습니다. `ground test`가 입력을 많이 만들어 약속을 깨뜨려 봅니다. 증명이 아니라 시험이므로, 못 찾았다고 완전히 맞다는 뜻은 아닙니다.',
 ('약속을 지키는 함수.','fn pay(price: number 0..50, percent: number 0..90) -> number\n  ensures result >= 0 and result <= price\n  example pay(50, 10) is 45\n  return price - price * percent / 100\nend pay','test'),

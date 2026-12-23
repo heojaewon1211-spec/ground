@@ -349,9 +349,9 @@ class Session:
         from .syntax import parse
         self.buffer += line + "\n"
         try:
-            nodes, shapes, named = parse(self.buffer)
-            self.unit.shapes.update(shapes)
-            self.unit.name_shapes(named)
+            nodes, parsed = parse(self.buffer)
+            self.unit.shapes.update(parsed.shapes)
+            self.unit.settle_kinds(parsed)
             nodes = separate(nodes)
         except Problem as p:
             if line.strip() and ("never closed" in p.message or "end of file" in p.message):

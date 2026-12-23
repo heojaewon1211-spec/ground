@@ -87,7 +87,7 @@ def truth(v, name):
 
 RUNTIME = {"_call": call, "_fallback": fallback, "_attempt": attempt, "_settle": settle, "_put": put, "_one": one, "_two": two,
            "_range": counting, "_show": show, "_failed": failed, "_not_list": not_list, "_truth": truth, "_text": text, "_bool": boolean,
-           "_eq": equal, "_less": less, "_arith": arith, "_in": inside, "_match": match, "_index": index, "_check": B.check_kind, "_as": B.convert, "_promise": keep_promise,
+           "_eq": equal, "_less": less, "_arith": arith, "_in": inside, "_match": match, "_index": index, "_check": B.check_kind, "_as": B.read_as, "_promise": keep_promise,
            "_too_long": too_long, "_rounds": rounds, "_D": DEFAULT, "_NUM": (int, float), "_SIZED": (str, list, dict)}
 
 
@@ -456,7 +456,7 @@ class Compiler:
         if name == "len":
             t = self.temp()
             return f"(len({t}) if ({t} := {self.expr(args[0])}).__class__ in _SIZED else b_len({t}))"
-        if name in ("map", "filter", "any", "all") and args[1][0] == "lambda" and len(args[1][2]) == 1:
+        if name in ("map", "filter", "any", "all") and len(args) == 2 and args[1][0] == "lambda" and len(args[1][2]) == 1:
             t, p, body = self.temp(), args[1][2][0], args[1][3]
             source = self.expr(args[0])
 
