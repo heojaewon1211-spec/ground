@@ -165,7 +165,7 @@ class Language(unittest.TestCase):
         write = 'let p = "{}"\nlet r = (try write(p, "x")) ?? none\nshow "went on"'
         for path in ("b.txt", "out/../b.txt", "out/up/b.txt", os.path.join(self.tmp.name, "b.txt"), "outer/b.txt"):
             for guess in ("", 'let g = guess 1 because "x"\n'):
-                r = go(["--allow-write=out"], guess + write.format(path))
+                r = go(["--allow-write=out"], guess + write.format(path.replace("\\", "\\\\")))
                 self.assertEqual((r.returncode, r.stdout), (1, ""), path)
                 self.assertIn("permission", r.stderr)
         self.assertEqual(go(["--allow-write=out"], write.format("out/new/b.txt")).returncode, 0)
