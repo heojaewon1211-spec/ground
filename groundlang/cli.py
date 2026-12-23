@@ -22,6 +22,7 @@ HELP = """Ground {v}, a language for code written by an AI
   ground fmt FILE...         fix indentation          --check   only report, change nothing
   ground -c 'CODE'           run a piece of code
   ground needs FILE          list the files, programs and Python functions it would use
+  ground learn               eight small exercises for beginners
   ground repl                try things line by line
   ground guide               the whole language on one page
 
@@ -306,34 +307,30 @@ def needs(path, as_data):
     return 0
 
 
-def repl():
-    from .check import Checker
-    print(f"Ground {__version__}. Type an expression or a statement; empty line or Ctrl-D to leave.")
-    unit = Unit("repl", src="")
-    machine, checker, buffer = Machine(), Checker(unit), ""
-    unit.globals = {None: frozenset()}
-    sys.setrecursionlimit(20000)
-    while True:
+class Session:
+    """Runs statements one after another, keeping what they define."""
+
+    def __init__(self):
+        from .check import Checker
+        self.unit = Unit("repl", src="")
+        self.machine, self.checker, self.buffer = Machine(), Checker(self.unit), ""
+        self.unit.globals = {None: frozenset()}
+        sys.setrecursionlimit(20000)
+
+    def feed(self, line):
+        """Take one line. Returns True while a block is still open."""
+        from .syntax import parse
+        self.buffer += line + "\n"
         try:
-            line = input("... " if buffer else "> ")
-        except (EOFError, KeyboardInterrupt):
-            print()
-            return 0
-        if not buffer and not line.strip():
-            return 0
-        buffer += line + "\n"
-        try:
-            piece = Unit("repl", src="")
-            from .syntax import parse
-            nodes = separate(parse(buffer))
+            nodes = separate(parse(self.buffer))
         except Problem as p:
             if line.strip() and ("never closed" in p.message or "end of file" in p.message):
-                continue
-            p.file, buffer = None, ""
+                return True
+            p.file, self.buffer = None, ""
             print(report(p))
-            continue
-        unit.lines, buffer, unit.problems = buffer.splitlines(), "", []
-        del piece
+            return False
+        unit, checker = self.unit, self.checker
+        unit.lines, self.buffer, unit.problems = self.buffer.splitlines(), "", []
         for s in nodes:
             if s[0] == "use":
                 print("`use` works in files, not here")
@@ -358,16 +355,81 @@ def repl():
                 break
             try:
                 if s[0] == "expr":
-                    v = machine.expr(s[2], unit)(unit.globals)
+                    v = self.machine.expr(s[2], unit)(unit.globals)
                     if strip(v)[0] is not None:
-                        machine.show(v, 40)
+                        self.machine.show(v, 40)
                 elif s[0] != "fn":
-                    machine.block([s], unit)(unit.globals)
+                    self.machine.block([s], unit)(unit.globals)
             except Problem as p:
                 p.values = None
                 print(report(p))
-            except SystemExit:
+        return False
+
+
+def ask(more):
+    try:
+        return input("... " if more else "> ")
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return None
+
+
+def repl():
+    print(f"Ground {__version__}. Type an expression or a statement; empty line or Ctrl-D to leave. New here? Type learn.")
+    session, more = Session(), False
+    while True:
+        line = ask(more)
+        if line is None or not more and not line.strip():
+            return 0
+        if line.strip() == "learn" and not more:
+            return learn()
+        try:
+            more = session.feed(line)
+        except SystemExit:
+            return 0
+
+
+def learn():
+    import contextlib
+    import io
+    import locale
+    from .lessons import EN, KO, LESSONS
+    spoken = " ".join(str(x) for x in (os.environ.get("LC_ALL"), os.environ.get("LANG"), locale.getlocale()[0])).lower()
+    korean = "ko" in spoken.replace("_", " ").replace(".", " ").split() or "korean" in spoken
+    say = KO if korean else EN
+    print(say["hello"])
+    for n, (ko, en, answer, wanted) in enumerate(LESSONS, 1):
+        title, know, task = ko if korean else en
+        print(f"\n[{n}/{len(LESSONS)}] {title}\n{know}\n\n=> {task}")
+        session, shown, more = Session(), "", False
+        while True:
+            line = ask(more)
+            if line is None or line.strip() in say["quit"]:
                 return 0
+            if line.strip() in say["next"]:
+                break
+            if line.strip() in say["answer"]:
+                print(answer)
+                continue
+            if not line.strip() and not more:
+                continue
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                try:
+                    more = session.feed(line)
+                except SystemExit:
+                    pass
+            new = out.getvalue()
+            if more or (not new and not line.strip().startswith("show")):
+                continue  # a definition, or a block that is still open
+            shown = new.strip()
+            if shown == wanted:
+                print(f"{shown}\n{say['right']}")
+                break
+            print(f"{say['wrong']}\n{shown or say['nothing']}\n{say['wanted']}\n{wanted}")
+            session = Session()
+    print("\n" + say["done"])
+    return 0
 
 
 def options(argv, known):
@@ -390,6 +452,8 @@ def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
+    if not argv and sys.stdin and sys.stdin.isatty():  # also what a double click on the program does
+        argv = ["repl"]
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(HELP.format(v=__version__))
         return 0
@@ -407,6 +471,8 @@ def main(argv=None):
             with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "GUIDE.md"), encoding="utf-8") as f:
                 print(f.read().rstrip())
             return 0
+        if verb == "learn":
+            return learn()
         if verb == "repl":
             options(early + argv, ["--allow-"])
             return repl()

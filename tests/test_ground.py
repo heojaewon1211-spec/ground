@@ -197,6 +197,14 @@ class Language(unittest.TestCase):
         for part in ("> 4", "`zz` is not defined", "division by zero", "> 3"):
             self.assertIn(part, r.stdout)
 
+    def test_lessons(self):
+        from groundlang.lessons import LESSONS
+        for lang, right in (("ko_KR.UTF-8", "맞았습니다!"), ("C", "Right!")):
+            answers = "\n".join(a for _, _, a, _ in LESSONS)
+            r = subprocess.run([sys.executable, "-m", "groundlang", "learn"], input='show "wrong"\n' + answers + "\n", capture_output=True, text=True, encoding="utf-8",
+                               env={**os.environ, "PYTHONPATH": ROOT, "PYTHONIOENCODING": "utf-8", "LC_ALL": lang, "LANG": lang})
+            self.assertEqual(r.stdout.count(right), len(LESSONS), r.stdout + r.stderr)
+
     def test_fmt(self):
         messy = 'fn f(x)\nexample f(1) is [\n1,\n2\n]\nif x > 1   # note\nreturn [3]\nelse\nreturn [x, 2]\nend if\nend f\n\n\n\nshow f(1)\n|> len()\nshow "a\n   b"'
         neat = format.tidy(messy)

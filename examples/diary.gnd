@@ -1,0 +1,6 @@
+# 일기 한 줄 저장. 실행: ground run --allow-write=diary.txt diary.gnd 오늘은 맑음
+let line = args() |> join(" ")
+require line != "", "저장할 말을 뒤에 적어주세요"
+let before = read("diary.txt") ?? ""
+write("diary.txt", "{before}{line}\n")
+show "저장했습니다. 모두 {len(lines(before)) + 1}줄"

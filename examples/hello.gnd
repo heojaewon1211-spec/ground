@@ -1,0 +1,3 @@
+# 처음 만드는 Ground 프로그램
+let name = "그라운드"
+show "안녕하세요, {name}!"

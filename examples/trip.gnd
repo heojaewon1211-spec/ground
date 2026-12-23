@@ -1,0 +1,8 @@
+# 여행 경비 계산. 확실하지 않은 값은 guess로 적습니다.
+fn total(people, nights, room, food)
+  example total(2, 1, 50000, 10000) is 90000
+  return nights * room + people * food * (nights + 1)
+end total
+
+let room = guess 80000 because "숙소 가격을 아직 확인하지 않음"
+show "3명이 2박: {total(3, 2, room, 30000)}원"
