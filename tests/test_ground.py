@@ -242,6 +242,34 @@ class Language(unittest.TestCase):
         r = self.go("shape P = {n: number 0..5, on: bool}\nfn f(p: P) -> number\n  ensures result != 3\n  example f({n: 1, on: true}) is 1\n  return p.n\nend f", verb="test")
         self.assertIn('"n": 3', r.stdout)
 
+    def test_words_that_are_names_inside_a_line(self):
+        self.assertEqual(self.out('fn span(start: number, end: number)\n  example span(1, end: 3) is 2\n  return end - start\nend span\nvar end = 5\nend += 1\nend = end + 1\nlet use = "x"\nshow "{end} {use}"\nfor other in [1]\n  show other\nend for\nshow map([1], end -> end + 1)\nshow span(1, 2)'), "7 x\n1\n2\n1\n")
+
+    def test_upto_needs_a_number(self):
+        self.fails('show 1 upto "x"', "`upto` needs a number", code=2)
+        for guess in ("", 'let g = guess 1 because "x"\n'):
+            self.fails(guess + 'let m = {a: "x"}\nshow 1 upto m.a', "`upto` needs a number")
+            self.fails(guess + 'let m = {a: "x"}\nwhile true upto m.a\n  show 1\nend while', "`upto` needs a number")
+
+    def test_where(self):
+        head = "shape Trip = {start: date, end: date, len: int 1..?} where start <= end and (len == none or len < 9)\n"
+        ok = '{start: "2026-05-01", end: "2026-05-02"}'
+        for guess in ("", 'let g = guess 1 because "x"\n'):
+            self.assertEqual(self.out(head + guess + f"show ({ok} as Trip).end").split("\n")[0], "2026-05-02")
+            self.fails(head + guess + 'show [{start: "2026-05-03", end: "2026-05-02"}] as [Trip]', "item 1 breaks the rule `start <= end and (len == none or len < 9)` of Trip")
+        self.fails(head + 'fn f(t: Trip)\n  example f(' + ok + ') is 1\n  return 1\nend f\nlet t = {start: "2026-05-03", end: "2026-05-02"}\nshow f(t)', "`t` breaks the rule")
+        self.assertEqual(self.out(head + 'show ({start: "2026-05-03", end: "2026-05-02"} as Trip) ?? "bad"'), "bad\n")
+        self.fails("shape A = {n: int} where m > 1", "`m` is not defined", code=2)
+        self.fails("let k = 1\nshape A = {n: int} where n > k", "`k` is not defined", code=2)
+        self.fails('shape A = {n: int} where n > number(env("X"))', "cannot use `env`", code=2)
+        self.fails("shape A = {n: int} where n", "must be true or false", code=2)
+        self.fails("shape A = int where n > 1", "compares the parts of a map", code=2)
+        self.fails("shape A = {n: int, t: text} where n > t", "cannot order number and text", code=2)
+        r = self.go("shape P = {a: int 0..50, b: int 0..50} where a <= b\nfn f(p: P) -> number\n  ensures result >= 0\n  example f({a: 1, b: 2}) is 1\n  return p.b - p.a\nend f", verb="test")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("kept its promises", r.stdout)
+        self.assertEqual(self.out('show seconds("01:01")\nshow (try number("1e999")).ok'), "3660\nfalse\n")
+
     def test_picking_and_tables(self):
         self.assertEqual(self.out('let xs = [{k: "a", n: 1}, {k: "b", n: 2}, {k: "a", n: 0}]\nshow only(filter(xs, x -> x.n == 2)).k\nshow max_by(xs, x -> x.n).k\nshow min_by(xs, x -> x.n).n\nshow count_by(xs, x -> x.k)\nshow len(group_by(xs, x -> x.k).a)\nshow key_by(xs, x -> x.n)[2].k'), 'b\nb\n0\n{"a": 2, "b": 1}\n2\nb\n')
         for bad, said in (("only([1, 1])", "expected one item, got 2"), ("only([])", "empty"), ("max_by([1, 2], x -> 0)", "2 items share"), ("key_by([1, 1], x -> x)", "two items"), ('csv_parse("")', "no header"), ('csv_parse("a,a\\n1,2")', "two columns"),

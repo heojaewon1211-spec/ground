@@ -5,7 +5,7 @@ import sys
 from . import builtin as B
 from .builtin import Failure, bug, kind, text
 from .check import Function, arrange, function, infer, target
-from .machine import DEFAULT, arith, boolean, equal, index, inside, keep_promise, less, match, put, render, too_long
+from .machine import DEFAULT, arith, boolean, equal, index, inside, keep_promise, less, match, put, render, rounds, too_long
 from .syntax import Problem
 
 FILE = "<ground>"
@@ -88,7 +88,7 @@ def truth(v, name):
 RUNTIME = {"_call": call, "_fallback": fallback, "_attempt": attempt, "_settle": settle, "_put": put, "_one": one, "_two": two,
            "_range": counting, "_show": show, "_failed": failed, "_not_list": not_list, "_truth": truth, "_text": text, "_bool": boolean,
            "_eq": equal, "_less": less, "_arith": arith, "_in": inside, "_match": match, "_index": index, "_check": B.check_kind, "_as": B.convert, "_promise": keep_promise,
-           "_too_long": too_long, "_D": DEFAULT, "_NUM": (int, float), "_SIZED": (str, list, dict)}
+           "_too_long": too_long, "_rounds": rounds, "_D": DEFAULT, "_NUM": (int, float), "_SIZED": (str, list, dict)}
 
 
 def names_in(node, out):
@@ -299,7 +299,7 @@ class Compiler:
             self.nest(s[4], line)
         elif k == "while":
             most, n = self.temp(), self.temp()
-            self.emit(line, f"{most} = {self.expr(s[3])}; {n} = 0")
+            self.emit(line, f"{most} = _rounds({self.expr(s[3])}); {n} = 0")
             self.emit(line, f"while {self.cond(s[2], 'a `while` condition')}:")
             self.pad += 1
             self.emit(line, f"if {n} >= {most}: raise _too_long({most})")

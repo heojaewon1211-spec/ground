@@ -89,15 +89,16 @@ ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "0": "\0", "\\": "\\", '"': '"', "{"
 
 class Kind:
     """A declared kind: `[text]`, `text?`, `number 0..100`. Not a tuple, so that nothing mistakes it for a piece of program."""
-    __slots__ = ("base", "optional", "item", "low", "high", "form", "choices", "fields", "name")
+    __slots__ = ("base", "optional", "item", "low", "high", "form", "choices", "fields", "name", "rule")
 
     def __init__(self, base, optional=False, item=None, low=None, high=None, form=None, choices=None, fields=None, name=None):
         self.base, self.optional, self.item, self.low, self.high = base, optional, item, low, high
         self.form, self.choices, self.fields, self.name = form, choices, fields, name
+        self.rule = None  # [line, condition, function, its text]: what must hold between the parts
 
     def become(self, other):
         """Take the meaning of a shape, but keep the own `?`."""
-        for part in ("base", "item", "low", "high", "form", "choices", "fields"):
+        for part in ("base", "item", "low", "high", "form", "choices", "fields", "rule"):
             setattr(self, part, getattr(other, part))
         self.optional = self.optional or other.optional
 
@@ -512,7 +513,12 @@ class Parser:
             if name in self.shapes:
                 raise Problem("syntax", f"the shape `{name}` is already defined", line, "rename one of them")
             self.need("=", f"after `shape {name}`", f"write `shape {name} = {{name: text, age: int 0..}}`")
-            self.shapes[name] = self.kind()
+            shape = self.shapes[name] = self.kind()
+            if self.t[self.p][:2] == ("name", "where"):
+                at = self.next()[2]
+                if shape.fields is None:
+                    raise Problem("syntax", "`where` compares the parts of a map", at, "write `shape Trip = {start: date, end: date} where start <= end`")
+                shape.rule = [at, self.expr(), None, ""]
             self.eol()
             return ("skip", line)
         if self.take("ensures"):
@@ -766,7 +772,7 @@ class Parser:
             if isinstance(part, str):
                 out.append(part)
             else:
-                sub = Parser(part)
+                sub = Parser(soften(part, False))
                 sub.named = self.named
                 out.append(sub.expr())
                 sub.skip_nl()
@@ -799,6 +805,16 @@ class Parser:
         raise Problem("syntax", f"expected a value, found {self.found()}", line, fix)
 
 
+def soften(toks, line_start=True):
+    """`end`, `example`, `use` and `ensures` only mean something at the start of a line. Elsewhere they are names."""
+    for i, t in enumerate(toks):
+        if t[0] == "kw" and t[1] in ("end", "example", "use", "ensures"):
+            first = toks[i - 1][0] == "nl" if i else line_start
+            if not first or t[1] == "end" and toks[i + 1][0] == "op" and toks[i + 1][1] in ("=", "+=", "-=", "*=", "/=", ".", "["):
+                toks[i] = ("name", *t[1:])
+    return toks
+
+
 def parse(src):
-    p = Parser(tokenize(src))
+    p = Parser(soften(tokenize(src)))
     return p.program(), p.shapes, p.named

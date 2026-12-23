@@ -26,7 +26,11 @@ def value(spec, seen, r, depth=0):
         return None
     if spec is not None and spec.fields is not None and depth < 6:
         maps = [x for x in seen if isinstance(x, dict)]
-        return {k: value(f, [m[k] for m in maps if k in m], r, depth + 1) for k, f in spec.fields.items()}
+        for _ in range(20):
+            made = {k: value(f, [m[k] for m in maps if k in m], r, depth + 1) for k, f in spec.fields.items()}
+            if not spec.rule or spec.rule[2](made) is True:
+                break
+        return made
     if spec is not None and spec.choices:
         return r.choice(spec.choices)
     if spec is not None and spec.form == "date":

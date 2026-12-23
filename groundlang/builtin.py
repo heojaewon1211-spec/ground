@@ -177,6 +177,8 @@ def number(s):
         pass
     if s.__class__ is not str or not re.fullmatch(r"\s*[-+]?\d+(\.\d+)?[eE][-+]?\d{1,3}\s*", s):
         raise Failure(f"number: {text(s)[:40]!r} is not a number")
+    if math.isinf(float(s)):
+        raise Failure(f"number: {s[:40]} is too large")
     return float(s)
 
 
@@ -395,7 +397,10 @@ def weekday(date):
 
 @pure("t")
 def seconds(iso):
+    """Of a time like 09:30, the seconds since midnight; of a date with a time, those since 1970."""
     import datetime
+    if re.fullmatch(CLOCK, iso, re.ASCII):
+        return sum(int(p) * n for p, n in zip(iso.split(":"), (3600, 60, 1)))
     try:
         return datetime.datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
     except ValueError:
@@ -682,6 +687,16 @@ def sample(v):
     return json.dumps(v[:60], ensure_ascii=False) if isinstance(v, str) else text(v)[:60]
 
 
+def keeps_rule(v, spec, what):
+    """The `where` of a shape."""
+    line, _, holds, said = spec.rule
+    r = holds({**dict.fromkeys(spec.fields), **v})
+    if kind(r) != "bool":
+        raise bug(f"the `where` of a shape must be true or false, got {kind(r)}")
+    if not r:
+        raise Failure(f"{what} breaks the rule `{said}` of {spec.name or 'its shape'}: {', '.join(f'{k}={sample(v.get(k))}' for k in list(spec.fields)[:6])}")
+
+
 def check_kind(v, spec, what):
     """Stop when a value is not of a declared kind. A wrong kind is a bug in the program; a value outside
     the limits is bad data, which `??` and `try` may handle."""
@@ -703,6 +718,8 @@ def check_kind(v, spec, what):
             check_kind(v[name], part, f"{what}, `{name}`")
         elif not part.optional:
             raise Failure(f"{what} has no `{name}`; it has: {', '.join(map(str, list(v)[:12])) or 'nothing'}", near(name, v))
+    if spec.rule:
+        keeps_rule(v, spec, what)
     return v
 
 
@@ -747,5 +764,7 @@ def convert(v, spec, at=""):
             if name not in v and not part.optional:
                 raise Failure(f"{at or 'the value'} has no `{name}`; it has: {', '.join(map(str, list(v)[:12])) or 'nothing'}", near(name, v))
             out[name] = convert(v.get(name), part, f"{at}, `{name}`" if at else f"`{name}`")
+        if spec.rule:
+            keeps_rule(out, spec, at or "the value")
         return out
     return v

@@ -5,11 +5,13 @@
 [둘째 비교 시험](study)에서 남은 약점(중복된 줄, 섞인 단위, 적지 않은 범위)을 겨냥했습니다.
 
 - **자료의 모양 `shape`와 `as`:** `read_csv("hours.csv") as [Row]`처럼 읽으면서 확인합니다. 틀리면 몇 번째 자료의 어느 칸인지 말하고 멈춥니다. 칸 이름을 잘못 쓰면 실행 전에 찾습니다.
+- **칸 사이의 규칙 `where`:** `shape Trip = {start: date, end: date} where start <= end`. Rattle의 약속을 자료에도 붙인 것입니다.
 - 종류 추가: `int`, `date`, `time`, `"a" | "b"`, `{name: text}`
 - 답이 하나가 아니면 실패하는 `only`, `max_by`, `min_by`, `key_by`. 묶고 세는 `group_by`, `count_by`
 - `read_csv`, `read_json`, `csv_parse`, `csv_text`, 날짜 함수 `today`, `add_days`, `days_between`, `weekday`
 - 인터넷 `fetch`와 권한 `--allow-net`
 - `json_parse`는 같은 키가 두 번 있으면 실패합니다. `number("1_0")`은 이제 숫자가 아닙니다.
+- `seconds("09:30")`은 자정부터의 초를 줍니다.
 - `1e3` 같은 숫자 표기, VS Code 색칠([editors/vscode](editors/vscode))
 - **`as`는 이제 키워드입니다.** 변수 이름으로 썼다면 바꿔야 합니다.
 

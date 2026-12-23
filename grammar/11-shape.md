@@ -55,6 +55,23 @@ a.gnd:4: undefined: there is no `huors` in Row
 1 problem(s); nothing was run
 ```
 
+칸 사이의 관계는 `where`로 적습니다.
+
+```
+shape Trip = {start: date, end: date} where start <= end
+
+show {start: "2026-05-01", end: "2026-05-11"} as Trip
+show {start: "2026-05-11", end: "2026-05-01"} as Trip
+```
+
+출력 (문제를 알림)
+
+```
+{"start": "2026-05-01", "end": "2026-05-11"}
+a.gnd:4: failure: the value breaks the rule `start <= end` of Trip: start="2026-05-11", end="2026-05-01"
+    4 | show {start: "2026-05-11", end: "2026-05-01"} as Trip
+```
+
 함수에도 씁니다.
 
 ```

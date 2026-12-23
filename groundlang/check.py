@@ -30,6 +30,7 @@ class Unit:
         self.lines = self.src.splitlines()
         try:
             body, self.shapes, named = parse(self.src)
+            own = [s for s in self.shapes.values() if s.rule]
             self.body = separate(body)
         except Problem as p:
             p.file = p.file or self
@@ -62,7 +63,23 @@ class Unit:
                 self.fns[s[2]] = f
                 self.own.append(f)
         self.name_shapes(named)
+        for name, shape in self.shapes.items():
+            if shape in own:
+                shape.name = name
+                self.set_rule(shape)
+                shape.name = None
         Checker(self).run()
+
+    def set_rule(self, shape):
+        """Check a `where` and make it a function. It sees the parts of the map and the pure built-ins, nothing else."""
+        line, cond, _, _ = shape.rule
+        cond = apart(cond, set(shape.fields) & (set(B.PURE) | set(B.EFFECT)))
+        look = Checker(self, {k + OWN if k in B.PURE or k in B.EFFECT else k: f for k, f in shape.fields.items()})
+        look.condition(cond, "a `where`")
+        from .machine import Machine
+        run = Machine().expr(cond, self)
+        shape.rule[2] = lambda v: run({**v, **{k + OWN: x for k, x in v.items() if k in B.PURE or k in B.EFFECT}})
+        shape.rule[3] = self.lines[line - 1].split("where", 1)[-1].split("#")[0].strip()
 
     def name_shapes(self, named):
         for spec, line in named:
@@ -302,10 +319,15 @@ def separate(body):
 
 
 class Checker:
-    def __init__(self, unit):
+    def __init__(self, unit, rule=None):
+        self.rule = rule
         self.kinds = {}  # what is known about `let` names and parameters with a declared kind
         self.u, self.scopes, self.fn, self.loops = unit, [dict.fromkeys(unit.shared, False)], None, 0
         self.added, self.item = assigned(unit.body, set()), None
+        if rule is not None:
+            self.scopes = [dict.fromkeys(rule, False)]
+            for name, f in rule.items():
+                self.kinds[name], self.kinds["form", name] = f.known(), f
 
     def run(self):
         for s in self.u.body:
@@ -397,6 +419,7 @@ class Checker:
             else:
                 self.condition(s[2], "a `while` condition")
                 self.expr(s[3])
+                self.upto(s[3])
             self.loops += 1
             self.block(s[4])
             self.loops -= 1
@@ -421,6 +444,7 @@ class Checker:
             self.expr(s[2])
             if s[3]:
                 self.expr(s[3])
+                self.upto(s[3])
         elif k == "require":
             self.condition(s[2], "a `require` condition")
             self.expr(s[3])
@@ -433,6 +457,11 @@ class Checker:
                 if name in B.PURE and name != "push":
                     self.u.note(line, "unused", f"`{name}` returns a new value and changes nothing", f"use the result: `let x = {name}(...)`")
             self.expr(e)
+
+    def upto(self, e):
+        got = infer(e, self.kinds, self.u)
+        if got not in (None, "number"):
+            self.u.note(e[1], "kind", f"`upto` needs a number, got {got}")
 
     def condition(self, e, what):
         self.expr(e)
@@ -456,7 +485,9 @@ class Checker:
             n = e[2]
             if any(n in s for s in self.scopes):
                 return
-            if n in B.EFFECT or (n in self.u.fns and self.u.fns[n].effect):
+            if self.rule is not None and (n in B.EFFECT or n in self.u.fns):
+                self.u.note(line, "undefined", f"a `where` cannot use `{n}`: it sees the parts of the shape and the pure built-in functions")
+            elif n in B.EFFECT or (n in self.u.fns and self.u.fns[n].effect):
                 self.needs_effect(f"`{n}`", line)
             elif n not in self.u.fns and n not in B.PURE:
                 self.u.note(line, "undefined", f"`{n}` is not defined", near(n, self.visible()))

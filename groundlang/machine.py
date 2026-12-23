@@ -115,8 +115,15 @@ def mark(fr, names, why):
                 fr[n] = wrap(fr[n], why)
 
 
+def rounds(n):
+    if n.__class__ is not int and n.__class__ is not float:
+        raise bug(f"`upto` needs a number, got {kind(n)}")
+    return n
+
+
 def render(v, limit):
     """The lines `show` prints. It always admits to what it leaves out."""
+    rounds(limit)
     if v.__class__ is str and "\n" not in v and limit > 0:
         return [v], 1
     rows = [text(x) for x in v] if isinstance(v, list) else [text(v)]
@@ -431,7 +438,7 @@ class Machine:
             def go(fr):
                 if native and not self.pc and native(fr):
                     return
-                most, n = strip(limit(fr))[0], 0
+                most, n = rounds(strip(limit(fr))[0]), 0
                 while True:
                     v, why = strip(cond(fr))
                     mark(fr, touched, why)

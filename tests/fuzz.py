@@ -10,7 +10,7 @@ from groundlang import cli, hot  # noqa: E402
 from groundlang.check import UNITS  # noqa: E402
 
 # hide() keeps the checker from knowing the kind, so mistakes survive until the program runs.
-HEAD = """shape Thing = {a: number 0..5, b: text, d: any}
+HEAD = """shape Thing = {a: number 0..5, b: text, d: any} where a < 4 or len(b) > 2
 fn hide(x)
   example hide(1) is 1
   return x

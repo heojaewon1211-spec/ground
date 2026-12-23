@@ -58,7 +58,7 @@ main()
 Data from files, commands and arguments can be wrong. The program must stop, or say so in its output, instead of giving a normal-looking answer.
 
 ```
-shape Row = {name: text, hours: number 0..80, day: date, team: "red" | "blue", note: text?}
+shape Row = {name: text, hours: number 0..80, day: date, team: "red" | "blue", note: text?} where hours > 0 or note != none
 
 let rows = read_csv("hours.csv") as [Row]           # turns the texts into numbers, and names the row and column that does not fit
 require len(rows) > 0, "hours.csv has no rows"
@@ -70,7 +70,8 @@ let percent = args()[0] as number 0..100            # outside the limits the pro
 
 - State the shape of everything you read, with the real limits of each number. `x as KIND` converts and checks, `let x: KIND = ...` only checks.
 - Check a unit or a fixed form instead of dropping it: `match(line, '^(\S+) kg$').groups[0] as number 0..`.
-- `require` what must fit together: a total and its parts, a start before an end, no name twice (`key_by`).
+- State what must hold between the parts of one item with `where`: `shape Trip = {start: date, end: date} where start <= end`. It sees the parts and the pure built-ins. Think of zero, too: a price or a time of 0 is often a mistake.
+- `require` what must hold between items: parts that make up a whole (`sum(...) == 100`), no name twice (`key_by`).
 - Do not use `??` to replace bad data with a normal value. Let it stop, or show what was skipped.
 
 ## What differs from Python
@@ -100,8 +101,8 @@ Pure
 - Lists: `push(list, x)` changes the list. The rest return new ones: `map filter any all sort(list, x -> key) unique reverse sum`
 - One item or a clear answer, else a failure: `only(list)`, `max_by(list, x -> key)`, `min_by(list, x -> key)`, `key_by(list, x -> key)` (map; no key twice)
 - Maps: `keys values has(map, key)`, `group_by(list, x -> key)`, `count_by(list, x -> key)`
-- Other: `kind(x) hash(text) json_parse(text) json_text(x) csv_parse(text, sep) csv_text(rows) seconds(iso_time) basename dirname path_join(a, b) relative(path, base)`
-- Dates: `add_days(date, n) days_between(from, to) weekday(date)`, and the effect `today()`
+- Other: `kind(x) hash(text) json_parse(text) json_text(x) csv_parse(text, sep) csv_text(rows) basename dirname path_join(a, b) relative(path, base)`
+- Dates: `add_days(date, n) days_between(from, to) weekday(date)`, `seconds("09:30")` since midnight or `seconds("2026-12-31T09:30:00")` since 1970, and the effect `today()`
 
 Effect. Writing files, running programs, using the network and calling Python (except `math`) need permission from the command line: `ground run --allow-write=out --allow-run=git --allow-net=example.com --allow-python=statistics FILE`. `ground needs FILE` lists what a program would use, what it guesses, and the options for it. Do not add a permission the user has not agreed to. A refusal is not a failure: `??` and `try` do not catch it.
 - Files: `read(path) read_json(path) read_csv(path, sep) write(path, text) exists is_file files(glob) read_jsonl mtime size absolute`
