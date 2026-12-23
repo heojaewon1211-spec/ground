@@ -139,6 +139,70 @@ def outcome(src, reference):
     return code, out.getvalue(), first[:2]  # the wording may differ, the place and the sort of error may not
 
 
+class Knowing(Gen):
+    """Programs in which much is known beforehand, so that compiler.py leaves tests out."""
+
+    def literal(self):
+        return self.r.choice([super().literal(), super().literal(), "[]", "[1, 2]", "[4, 5, 6]", "{a: 1, b: 2}", "{}", '["x", "y"]', "[[1, 2], [3]]",
+                              '[{n: 1, s: "a"}, {n: 2, s: "b"}]', "range(4)", 'split("a b c")'])
+
+    def atom(self, names):
+        r = self.r
+        return r.choice(names) if names and r.random() < 0.6 else self.literal() if r.random() < 0.75 else f"hide({self.literal()})"
+
+    def block(self, names, changing, pad, depth, loop):
+        out = super().block(names, changing, pad, depth, loop)
+        if names and self.r.random() < 0.5:
+            sp, x = "  " * pad, self.r.choice(names)
+            out += "\n" + self.r.choice([f"{sp}push({x}, {self.expr(names, 2)})", f"{sp}{x}[0] = {self.expr(names, 2)}", f"{sp}{x}.a = {self.expr(names, 2)}", f"{sp}show {x}[0]", f"{sp}show {x}"])
+        return out
+
+
+def true_of(v, t):
+    """Is what facts.py says about a value so?"""
+    if t is None:
+        return True
+    if t.__class__ is str:
+        return {"int": lambda: v.__class__ is int, "number": lambda: v.__class__ in (int, float), "function": lambda: callable(v), "text": lambda: v.__class__ is str,
+                "bool": lambda: v.__class__ is bool, "none": lambda: v is None, "never": lambda: False}[t]()
+    if t[0] == "list":
+        return v.__class__ is list and all(true_of(x, t[1]) for x in v[:50])
+    if t[0] == "map":
+        return v.__class__ is dict and all(true_of(k, t[1]) and true_of(x, t[2]) for k, x in v.items())
+    return v.__class__ is dict and all(k in v and true_of(v[k], x) for k, x in t[1])
+
+
+def facts(count=2000, seed=0):
+    """Test, while programs run, everything facts.py claims about their expressions."""
+    from groundlang import compiler, runtime
+    wrong, tested, plain = [], 0, compiler.Compiler.expr
+
+    def test(v, t):
+        nonlocal tested
+        tested += 1
+        if not true_of(v, t):
+            wrong.append((repr(v)[:80], t))
+        return v
+
+    def expr(self, e):
+        source, t = plain(self, e), self.type(e)
+        return source if t is None else f"_test({source}, {t!r})"
+    keep = compiler.Compiler.simple
+    compiler.Compiler.expr, compiler.Compiler.simple, runtime.RUNTIME["_test"] = expr, lambda self, e: False, test
+    try:
+        for i in range(seed, seed + count):
+            src = Knowing(i).program()
+            outcome(src, False)
+            if wrong:
+                print(f"seed {i}: {wrong[:3]}\n{src}")
+                return 1
+    finally:
+        compiler.Compiler.expr, compiler.Compiler.simple = plain, keep
+        del runtime.RUNTIME["_test"]
+    print(f"{tested} claims of facts.py were true in {count} programs")
+    return 0
+
+
 def leaks(count=2000, seed=0):
     """Change only the guess: a line without a [guess] mark must not change."""
     both = 0
@@ -190,10 +254,10 @@ def speed(count=2000, seed=0):
     return 0
 
 
-def main(count=2000, seed=0):
+def main(count=2000, seed=0, make=Gen):
     seen = {"static": 0, 0: 0, 1: 0}
     for i in range(seed, seed + count):
-        src = Gen(i).program()
+        src = make(i).program()
         a, b = outcome(src, False), outcome(src, True)
         seen[a[0]] += 1
         if a != b:
@@ -205,4 +269,4 @@ def main(count=2000, seed=0):
 
 if __name__ == "__main__":
     numbers = list(map(int, sys.argv[1:]))
-    sys.exit(main(*numbers) or speed(*numbers) or leaks(*numbers))
+    sys.exit(main(*numbers) or main(*(numbers + [2000, 0][len(numbers):]), Knowing) or facts(*numbers) or speed(*numbers) or leaks(*numbers))

@@ -1,0 +1,5 @@
+let people = read_json("big.json") as [{name: text, age: int 0..130, city: text}]
+let by = group_by(people, p -> p.city)
+for city in sort(keys(by))
+  show "{city} {sum(map(by[city], p -> p.age))}"
+end for

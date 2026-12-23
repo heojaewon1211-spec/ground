@@ -1,0 +1,15 @@
+fn primes(n: int 2..)
+  example len(primes(10)) is 4
+  let ok = map(range(n), i -> true)
+  let out = []
+  for i in range(2, n)
+    if ok[i]
+      push(out, i)
+      for j in range(i, (n - 1) // i + 1)
+        ok[i * j] = false
+      end for
+    end if
+  end for
+  return out
+end primes
+show len(primes(600000))

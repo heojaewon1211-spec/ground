@@ -1,0 +1,10 @@
+let count = {}
+for word in split(lower(read("big.log")))
+  if len(word) > 3
+    count[word] = (count[word] ?? 0) + 1
+  end if
+end for
+let names = sort(sort(keys(count)), w -> 0 - count[w])
+for w in names[0:3]
+  show "{w}: {count[w]}"
+end for

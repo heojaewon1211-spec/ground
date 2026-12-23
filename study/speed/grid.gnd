@@ -1,0 +1,19 @@
+fn mul(a: [[number]], b: [[number]])
+  example mul([[2]], [[3]]) is [[6]]
+  let n = len(a)
+  let out = []
+  for i in range(n)
+    let row = []
+    for j in range(n)
+      var t = 0
+      for k in range(n)
+        t += a[i][k] * b[k][j]
+      end for
+      push(row, t)
+    end for
+    push(out, row)
+  end for
+  return out
+end mul
+let m = map(range(90), i -> map(range(90), j -> i * j % 7))
+show mul(m, m)[3][4]

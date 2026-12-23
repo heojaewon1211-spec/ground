@@ -1,0 +1,3 @@
+let xs = map(range(150000), i -> {id: i, v: i * 7919 % 100003})
+let some = sort(filter(xs, x -> x.v % 3 == 0), x -> x.v)
+show "{some[0].id} {some[-1].id} {max(map(some, x -> x.id))}"

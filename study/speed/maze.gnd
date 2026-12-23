@@ -1,0 +1,23 @@
+fn steps(n: int)
+  example steps(2) is "4 2"
+  let seen = {0: 0}
+  let todo = [0]
+  var at = 0
+  while at < len(todo) upto 1000000
+    let here = todo[at]
+    let x = here // n
+    let y = here % n
+    for d in [[1, 0], [0, 1], [-1, 0], [0, -1]]
+      let a = x + d[0]
+      let b = y + d[1]
+      let there = a * n + b
+      if a >= 0 and a < n and b >= 0 and b < n and (a * 3 + b * 5) % 7 != 0 and there not in seen
+        seen[there] = seen[here] + 1
+        push(todo, there)
+      end if
+    end for
+    at += 1
+  end while
+  return "{len(seen)} {max(values(seen))}"
+end steps
+show steps(200)

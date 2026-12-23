@@ -362,6 +362,8 @@ class Language(unittest.TestCase):
         out, sys.stdout = sys.stdout, io.StringIO()
         try:
             self.assertEqual(fuzz.main(400, 50000), 0, sys.stdout.getvalue()[-3000:])
+            self.assertEqual(fuzz.main(400, 50000, fuzz.Knowing), 0, sys.stdout.getvalue()[-3000:])
+            self.assertEqual(fuzz.facts(400, 50000), 0, sys.stdout.getvalue()[-3000:])
             self.assertEqual(fuzz.speed(400, 50000), 0, sys.stdout.getvalue()[-3000:])
             self.assertEqual(fuzz.leaks(400, 50000), 0, sys.stdout.getvalue()[-3000:])
         finally:
@@ -378,9 +380,72 @@ class Language(unittest.TestCase):
             self.assertRegex(readme, rf"`[^`]*\b{word}\b")
         with open(os.path.join(self.tmp.name, "lib.gnd"), "w") as f:
             f.write("let unused_constant = 1")
-        block = guide.split("```")[1]
+        block = guide.split("```")[3]
         self.assertEqual(self.go(block).returncode, 0, self.go(block).stderr)
         self.assertEqual(self.go(block, verb="test").returncode, 0)
+
+    def test_the_stored_form_is_only_used_while_it_is_true(self):
+        lib, main = os.path.join(self.tmp.name, "lib.gnd"), os.path.join(self.tmp.name, "p.gnd")
+        env = {**os.environ, "PYTHONPATH": ROOT, "XDG_CACHE_HOME": self.tmp.name, "LOCALAPPDATA": self.tmp.name, "PYTHONIOENCODING": "utf-8"}
+        room = os.path.join(self.tmp.name, "ground")
+
+        def go(*options, **more):
+            return subprocess.run([sys.executable, "-m", "groundlang", "run", *options, main, "7"], env={**env, **more}, cwd=self.tmp.name, capture_output=True, text=True, encoding="utf-8")
+
+        def save(path, src):
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(src)
+        save(lib, "fn twice(x)\n  example twice(2) is 4\n  return x * 2\nend twice\n")
+        save(main, 'use "lib.gnd"\nshape Row = {n: int 0..9, m: int?} where n != 5\nlet n = args()[0] as int\nshow twice(n)\nwrite("out.txt", "x")\nlet r = [{n: n}] as [Row by n]\nshow r[n - 7].n\nshow r[n]')
+        refused = go()
+        self.assertEqual((refused.returncode, os.path.exists(room) and os.listdir(room) or []), (2, []))
+        first, second = go("--allow-write=."), go("--allow-write=.")
+        self.assertEqual(len(os.listdir(room)), 1)
+        self.assertEqual((first.returncode, first.stdout, first.stderr), (second.returncode, second.stdout, second.stderr))
+        self.assertEqual((second.returncode, second.stdout), (1, "14\n7\n"))
+        self.assertIn("p.gnd:8: failure: index 7 is outside the list of length 1", second.stderr)
+        self.assertEqual((go().returncode, go().stderr), (2, refused.stderr))  # permission is asked for every time
+        self.assertEqual(go("--allow-write=other").returncode, 2)
+        save(lib, "fn twice(x)\n  example twice(2) is 5\n  return x * 2 + 1\nend twice\n")
+        self.assertIn("15\n", go("--allow-write=.").stdout)
+        os.unlink(lib)
+        self.assertIn("does not exist", go("--allow-write=.").stderr)
+        with open(os.path.join(room, os.listdir(room)[0]), "wb") as f:
+            f.write(b"broken")
+        save(main, "show 1")
+        self.assertEqual(go().stdout, "1\n")
+        os.unlink(os.path.join(room, os.listdir(room)[0]))
+        self.assertEqual((go(GROUND_CACHE="off").stdout, os.listdir(room)), ("1\n", []))
+        if os.name != "nt":
+            os.chmod(room, 0o777)  # others could put something there
+            self.assertEqual((go().stdout, os.listdir(room)), ("1\n", []))
+        save(main, 'show guess 1 because "x"')
+        self.assertIn("[guess 1]", go().stdout)
+
+    def test_left_out_tests_change_no_message(self):
+        both = lambda src: [(r.returncode, r.stdout, r.stderr.split("    values here")[0]) for r in (self.go(src), self.go(src, verb=["run", "--reference"]))]
+        for src, needle in {
+            "let xs = [1, 2]\nfor i in range(3)\n  show xs[i]\nend for": "index 2 is outside the list of length 2",
+            "let xs = [1, 2]\nlet i = 5\nxs[i] = 1": "index 5",
+            "let xs = [[1], [2]]\nlet i = 1\nshow xs[i][i]": "index 1 is outside the list of length 1",
+            "fn at(xs: [int], i)\n  example at([1], 0) is 1\n  return xs[i]\nend at\nshow at([1], 4) ?? 9\nshow (try at([1], 4)).reason\nshow at([1], 4)": "index 4",
+            "var n = 0\nwhile n < 5 upto 3\n  n += 1\nend while": "limit of 3",
+            "var n = 0\nwhile n < 3 upto 3\n  n += 1\nend while\nshow n\nshow 1 / (n - 3)": "division by zero",
+            'let m = {}\nfor w in split("a b a")\n  m[w] = (m[w] ?? 0) + 1\nend for\nshow m\nlet k = "z"\nshow m[k]': "no key 'z'",
+            "let xs = []\nlet ys = xs\npush(ys, \"a\")\nshow xs[0] + 1": "cannot compute text + number",
+            'fn put(xs)\n  example put([1]) is 2\n  push(xs, "b")\n  return len(xs)\nend put\nlet xs = [1]\nshow put(xs)\nshow xs[1] * 2': "cannot compute text * number",
+            "fn f(a, b)\n  example f(1, 1) is 2\n  return a + b\nend f\nlet g = f\nshow f(1, 2)\nshow g(1, 2)\nshow g(1, \"a\")": "cannot compute number + text",
+            'shape R = {a: int, ok: bool} where ok\nshow json_parse(\'[{"a": 1, "ok": true}, {"a": 1, "ok": false}]\') as [R]': "breaks the rule",
+            'show json_parse(\'[{"a": 1, "a": 2}]\') as [{a: int}]': "there twice",
+            'show json_parse(\'[{"a" : 1, "a" :2, "b":":"}]\') as [{a: int, b: text}]': "there twice",
+            'show csv_parse("a,b\\n1,2\\n1,3") as [{a: int} by a]': "have the same `a`",
+        }.items():
+            a, b = both(src)
+            self.assertEqual(a, b, src)
+            self.assertIn(needle, a[2], src)
+
+    def test_by_may_be_a_name(self):
+        self.assertEqual(self.out('let by = [1]\nfor x in by\n  show "{by} {x}"\nend for\nlet p = settle (guess 3 because "x") by "conf"\nshow p'), "[1] 1\n3\n")
 
     def test_grammar_pages_are_up_to_date(self):
         r = subprocess.run([sys.executable, os.path.join(ROOT, "tests", "build_docs.py"), "--check"], capture_output=True, text=True, encoding="utf-8")

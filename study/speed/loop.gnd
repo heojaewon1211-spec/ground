@@ -1,0 +1,13 @@
+fn work(n)
+  example work(1) is 0
+  var t = 0
+  for i in range(n)
+    if i % 3 == 0
+      t += i * 2
+    else
+      t -= 1
+    end if
+  end for
+  return t
+end work
+show work(3000000)

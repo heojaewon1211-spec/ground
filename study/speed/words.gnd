@@ -1,0 +1,3 @@
+let words = map(range(300000), i -> "w{i % 500}")
+let c = count_by(words, w -> w)
+show "{len(c)} {sort(keys(c), k -> 0 - c[k])[0]}"

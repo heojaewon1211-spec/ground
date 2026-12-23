@@ -1,0 +1,8 @@
+let out = []
+for i in range(200000)
+  let s = "item {i}"
+  if ends(s, "7")
+    push(out, replace(upper(s), " ", "-"))
+  end if
+end for
+show "{len(out)} {len(join(out, ","))}"

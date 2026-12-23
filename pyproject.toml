@@ -10,7 +10,7 @@ requires-python = ">=3.9"
 dynamic = ["version"]
 
 [project.scripts]
-ground = "groundlang.cli:entry"
+ground = "groundlang.start:entry"
 
 [tool.setuptools]
 packages = ["groundlang"]

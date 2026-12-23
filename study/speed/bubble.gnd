@@ -1,0 +1,16 @@
+fn order(start: [int])
+  example order([3, 1, 2]) is [1, 2, 3]
+  let xs = map(start, x -> x)
+  let n = len(xs)
+  for i in range(n)
+    for j in range(n - 1 - i)
+      if xs[j] > xs[j + 1]
+        let first = xs[j]
+        xs[j] = xs[j + 1]
+        xs[j + 1] = first
+      end if
+    end for
+  end for
+  return xs
+end order
+show order(map(range(1000), i -> i * 7919 % 1009))[500]

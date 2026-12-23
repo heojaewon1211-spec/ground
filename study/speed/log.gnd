@@ -1,0 +1,10 @@
+let total = {}
+for line in lines(read("big.log"))
+  if line matches 'user=(\w+) ms=(\d+)'
+    let m = match(line, 'user=(\w+) ms=(\d+)').groups
+    total[m[0]] = (total[m[0]] ?? 0) + number(m[1])
+  end if
+end for
+for k in sort(keys(total))
+  show "{k} {total[k]}"
+end for

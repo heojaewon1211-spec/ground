@@ -1,0 +1,6 @@
+let rows = read_csv("big.csv") as [{name: text, hours: int 0..80, when: date}]
+let months = group_by(filter(rows, r -> r.hours > 40), r -> r.when[0:7])
+for m in sort(keys(months))
+  let hours = map(months[m], r -> r.hours)
+  show "{m} {len(hours)} {round(sum(hours) / len(hours), 1)}"
+end for
