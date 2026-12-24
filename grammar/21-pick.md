@@ -58,4 +58,4 @@ show count_by(words, w -> len(w))
 
 ---
 
-[← 이전: 맵](19-map.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 날짜 →](21-date.md)
+[← 이전: 맵](20-map.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 날짜 →](22-date.md)

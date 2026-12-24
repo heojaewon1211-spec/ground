@@ -160,13 +160,13 @@ AI에게 작은 프로그램을 쓰게 한 뒤 망가진 자료를 넣어 봤습
 | 6 | [반복: `for`](grammar/06-for.md) | 목록이나 맵을 하나씩 돌면서 반복합니다 |
 | 8 | [함수: `fn`, `example`, `return`](grammar/08-fn.md) | 함수를 만듭니다 |
 | 10 | [읽으면서 확인하기: `as`](grammar/10-as.md) | 값을 정한 종류로 바꾸면서 확인합니다 |
-| 11 | [자료의 모양: `shape`](grammar/11-shape.md) | 표나 JSON에 어떤 칸이 있고 각 칸에 무엇이 들어가는지 한 줄로 적습니다 |
-| 18 | [목록: `[ ]`](grammar/18-list.md) | 값을 순서대로 담습니다 |
-| 19 | [맵: `{ }`](grammar/19-map.md) | 이름을 붙여 값을 담습니다 |
-| 20 | [하나만 고르기: `only`, `max_by`, `key_by`](grammar/20-pick.md) | 답이 하나로 정해지지 않으면 아무거나 고르지 않고 실패합니다 |
-| 22 | [실패 처리: `??`, `try`, `require`](grammar/22-failure.md) | 없는 파일이나 없는 키는 "실패"이고, 처리하지 않으면 프로그램이 멈춥니다 |
-| 23 | [추측 표시: `guess`, `because`](grammar/23-guess.md) | 확인하지 않은 값이라는 표시를 붙입니다 |
-| 35 | [스스로 알리기: `note:`](grammar/35-note.md) | 프로그램이 예상한다고 적지 않은 일이 자료에서 일어나면, Ground가 묻지 않아도 알려줍니다 |
+| 12 | [자료의 모양: `shape`](grammar/12-shape.md) | 표나 JSON에 어떤 칸이 있고 각 칸에 무엇이 들어가는지 한 줄로 적습니다 |
+| 19 | [목록: `[ ]`](grammar/19-list.md) | 값을 순서대로 담습니다 |
+| 20 | [맵: `{ }`](grammar/20-map.md) | 이름을 붙여 값을 담습니다 |
+| 21 | [하나만 고르기: `only`, `max_by`, `key_by`](grammar/21-pick.md) | 답이 하나로 정해지지 않으면 아무거나 고르지 않고 실패합니다 |
+| 23 | [실패 처리: `??`, `try`, `require`](grammar/23-failure.md) | 없는 파일이나 없는 키는 "실패"이고, 처리하지 않으면 프로그램이 멈춥니다 |
+| 24 | [추측 표시: `guess`, `because`](grammar/24-guess.md) | 확인하지 않은 값이라는 표시를 붙입니다 |
+| 36 | [스스로 알리기: `note:`](grammar/36-note.md) | 프로그램이 예상한다고 적지 않은 일이 자료에서 일어나면, Ground가 묻지 않아도 알려줍니다 |
 
 ### 필요할 때 볼 것
 
@@ -175,25 +175,27 @@ AI에게 작은 프로그램을 쓰게 한 뒤 망가진 자료를 넣어 봤습
 | 2 | [값의 종류](grammar/02-types.md) | 숫자, 글자, 참/거짓, 없음, 목록, 맵이 있습니다 |
 | 7 | [제한이 있는 반복: `while`, `upto`](grammar/07-while.md) | 조건이 참인 동안 반복합니다 |
 | 9 | [값의 범위: `number 0..100`](grammar/09-range.md) | 숫자가 있어야 할 범위를 적습니다 |
-| 12 | [함수의 약속: `ensures`](grammar/12-ensures.md) | 함수가 돌려주는 값이 항상 지켜야 할 조건을 적습니다 |
-| 13 | [부작용 표시: `effect`](grammar/13-effect.md) | 파일, 명령, 출력을 다루는 함수에는 `effect`를 붙입니다 |
-| 14 | [짧은 함수: `->`](grammar/14-lambda.md) | 이름 없는 한 줄짜리 함수입니다 |
-| 15 | [이어 넘기기: `\|>`](grammar/15-pipe.md) | 왼쪽 값을 오른쪽 함수의 첫째 인자로 넘깁니다 |
-| 16 | [글자 찾기: `find`, `match`](grammar/16-pattern.md) | `find`는 글자의 위치를, `match`는 정규식에 맞는 부분을 찾습니다 |
-| 17 | [점으로 부르기: `x.f()`](grammar/17-dot.md) | `x.f(a)`는 `f(x, a)`와 같습니다 |
-| 21 | [날짜: `today`, `add_days`, `days_between`](grammar/21-date.md) | 날짜는 `2026-12-31`처럼 적은 글자입니다 |
-| 24 | [추측이 따라가는 범위](grammar/24-guess-flow.md) | 추측으로 갈라진 조건, 반복, 파일 저장까지 표시가 따라갑니다 |
-| 25 | [추측 확정: `settle`, `by`](grammar/25-settle.md) | 증거를 대고 추측 표시를 없앱니다 |
-| 26 | [연산자](grammar/26-operators.md) | 계산, 비교, 논리 연산자입니다 |
-| 27 | [파일 나누기: `use`](grammar/27-use.md) | 옆에 있는 다른 `.gnd` 파일의 함수와 `let` 값을 가져옵니다 |
-| 28 | [파일과 명령: `read`, `write`, `run`](grammar/28-system.md) | 파일을 읽고 쓰고, 다른 프로그램을 실행합니다 |
-| 29 | [실패한 명령: `run`, `run_status`](grammar/29-run-status.md) | `run`은 명령이 실패하면 프로그램을 멈춥니다 |
-| 30 | [권한: `--allow-write`, `--allow-run`, `--allow-python`](grammar/30-allow.md) | 파일 쓰기, 명령 실행, Python 호출은 실행하는 사람이 허락해야 합니다 |
-| 31 | [인터넷: `fetch`](grammar/31-fetch.md) | 주소에 있는 글자를 가져옵니다 |
-| 32 | [Python 부르기: `python`](grammar/32-python.md) | Python에 있는 함수를 그대로 부릅니다 |
-| 33 | [다른 언어의 말을 썼을 때](grammar/33-other-words.md) | `print`, `append`, `null`처럼 다른 언어에서 쓰는 말을 쓰면, Ground에서는 어떻게 적는지 알려줍니다 |
-| 34 | [Python처럼 써도 되는 것](grammar/34-as-python.md) | `[식 for x in 리스트 if 조건]`, `a if c else b`, `True`, `False`, `None`, `f"..."`, `s.startswith(p)`, `s.endswith(p)`, `s.strip()`은 Python에서처럼 써도 됩니다 |
-| 36 | [주석: `#`](grammar/36-comment.md) | `#` 뒤는 실행하지 않습니다 |
+| 11 | [글자에서 값 꺼내기: `number '...'`, `{...} '...'`](grammar/11-cut.md) | 숫자나 맵의 종류 뒤에 정규식을 붙이면, 그 모양의 글자에서 값을 꺼내면서 확인합니다 |
+| 13 | [함수의 약속: `ensures`](grammar/13-ensures.md) | 함수가 돌려주는 값이 항상 지켜야 할 조건을 적습니다 |
+| 14 | [부작용 표시: `effect`](grammar/14-effect.md) | 파일, 명령, 출력을 다루는 함수에는 `effect`를 붙입니다 |
+| 15 | [짧은 함수: `->`](grammar/15-lambda.md) | 이름 없는 한 줄짜리 함수입니다 |
+| 16 | [이어 넘기기: `\|>`](grammar/16-pipe.md) | 왼쪽 값을 오른쪽 함수의 첫째 인자로 넘깁니다 |
+| 17 | [글자 찾기: `find`, `match`](grammar/17-pattern.md) | `find`는 글자의 위치를, `match`는 정규식에 맞는 부분을 찾습니다 |
+| 18 | [점으로 부르기: `x.f()`](grammar/18-dot.md) | `x.f(a)`는 `f(x, a)`와 같습니다 |
+| 22 | [날짜: `today`, `add_days`, `days_between`](grammar/22-date.md) | 날짜는 `2026-12-31`처럼 적은 글자입니다 |
+| 25 | [추측이 따라가는 범위](grammar/25-guess-flow.md) | 추측으로 갈라진 조건, 반복, 파일 저장까지 표시가 따라갑니다 |
+| 26 | [추측 확정: `settle`, `by`](grammar/26-settle.md) | 증거를 대고 추측 표시를 없앱니다 |
+| 27 | [연산자](grammar/27-operators.md) | 계산, 비교, 논리 연산자입니다 |
+| 28 | [파일 나누기: `use`](grammar/28-use.md) | 옆에 있는 다른 `.gnd` 파일의 함수와 `let` 값을 가져옵니다 |
+| 29 | [파일과 명령: `read`, `write`, `run`](grammar/29-system.md) | 파일을 읽고 쓰고, 다른 프로그램을 실행합니다 |
+| 30 | [실패한 명령: `run`, `run_status`](grammar/30-run-status.md) | `run`은 명령이 실패하면 프로그램을 멈춥니다 |
+| 31 | [권한: `--allow-write`, `--allow-run`, `--allow-python`](grammar/31-allow.md) | 파일 쓰기, 명령 실행, Python 호출은 실행하는 사람이 허락해야 합니다 |
+| 32 | [인터넷: `fetch`](grammar/32-fetch.md) | 주소에 있는 글자를 가져옵니다 |
+| 33 | [Python 부르기: `python`](grammar/33-python.md) | Python에 있는 함수를 그대로 부릅니다 |
+| 34 | [다른 언어의 말을 썼을 때](grammar/34-other-words.md) | `print`, `append`, `null`처럼 다른 언어에서 쓰는 말을 쓰면, Ground에서는 어떻게 적는지 알려줍니다 |
+| 35 | [Python처럼 써도 되는 것](grammar/35-as-python.md) | `[식 for x in 리스트 if 조건]`, `a if c else b`, `True`, `False`, `None`, `f"..."`, `s.startswith(p)`, `s.endswith(p)`, `s.strip()`, `int(x)`, `float(x)`, `str(x)`는 Python에서처럼 써도 됩니다 |
+| 37 | [저절로 나눠서 하기](grammar/37-share.md) | 목록의 항목마다 오래 걸리는 함수를 부르면, Ground가 컴퓨터의 여러 코어에 저절로 나눠 맡깁니다 |
+| 38 | [주석: `#`](grammar/38-comment.md) | `#` 뒤는 실행하지 않습니다 |
 
 ### 같은 뜻의 다른 표기
 

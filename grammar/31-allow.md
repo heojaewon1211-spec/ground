@@ -76,4 +76,4 @@ a.gnd:2: permission: writing `out/../secret.txt` is not allowed
 
 ---
 
-[← 이전: 실패한 명령](29-run-status.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 인터넷 →](31-fetch.md)
+[← 이전: 실패한 명령](30-run-status.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 인터넷 →](32-fetch.md)

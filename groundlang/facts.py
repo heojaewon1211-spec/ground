@@ -349,7 +349,7 @@ def quiet(f, seen=None):
         return True
     seen.add(f)
     if f.scan is None:
-        f.own = f.own or (False, False)
+        f.own = False, False
         f.scan = Scan(f.unit, [("expr", f.line, d) for _, _, d in f.specs if d] + f.body, f.params)
         f.own = None
     return f.scan.calm and all(quiet(g, seen) for g in f.scan.calls)
@@ -358,8 +358,9 @@ def quiet(f, seen=None):
 def makes(f):
     """(is what this function gives back a list or map that it made and nobody else holds, is that also so for those directly inside)"""
     if f.own is None:
+        calm = quiet(f)
         f.own = False, False  # also the answer for a function that asks about itself
-        if not f.effect and quiet(f):
+        if not f.effect and calm:
             out = [s[2] for s in returns(f.body) if s[2]]
             f.own = all(f.scan.fresh(e) or e[0] == "name" and e[2] in f.scan.names and e[2] not in f.scan.stale for e in out), all(map(f.scan.rows_of_its_own, out))
     return f.own

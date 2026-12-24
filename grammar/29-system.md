@@ -25,4 +25,4 @@ show trim(r.out)
 
 ---
 
-[← 이전: 파일 나누기](27-use.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 실패한 명령 →](29-run-status.md)
+[← 이전: 파일 나누기](28-use.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 실패한 명령 →](30-run-status.md)

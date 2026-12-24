@@ -45,4 +45,4 @@ This output rests on guesses:
 
 ---
 
-[← 이전: 추측 표시](23-guess.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 추측 확정 →](25-settle.md)
+[← 이전: 추측 표시](24-guess.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 추측 확정 →](26-settle.md)

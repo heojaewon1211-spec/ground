@@ -45,4 +45,4 @@ a.gnd:2: failure: the map has no key 'nmae'; it has: name
 
 ---
 
-[← 이전: 목록](18-list.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 하나만 고르기 →](20-pick.md)
+[← 이전: 목록](19-list.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 하나만 고르기 →](21-pick.md)

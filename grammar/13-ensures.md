@@ -65,4 +65,4 @@ a.gnd:2: ensures: this promise does not hold for the result -2.0
 
 ---
 
-[← 이전: 자료의 모양](11-shape.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 부작용 표시 →](13-effect.md)
+[← 이전: 자료의 모양](12-shape.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 부작용 표시 →](14-effect.md)

@@ -52,4 +52,4 @@ a.gnd:1: failure: the value breaks the rule `level <= capacity` of its shape: ca
 
 ---
 
-[← 이전: Python처럼 써도 되는 것](34-as-python.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 주석 →](36-comment.md)
+[← 이전: Python처럼 써도 되는 것](35-as-python.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 저절로 나눠서 하기 →](37-share.md)

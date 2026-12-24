@@ -63,6 +63,11 @@ page('as','읽으면서 확인하기: `as`','값을 정한 종류로 바꾸면�
 ('`??`와 `try`로 다룰 수 있습니다.','show ("250" as number 0..100) ?? "범위 밖"','run'),
 ('글자의 모양도 적을 수 있습니다. 글자 전체가 정규식에 맞아야 합니다.','show ["a@x.org", "error 500"] as [text \'\\S+@\\S+\']','run'),
 ('`let` 줄 끝에 `where`를 붙이면 값 전체가 지킬 규칙이 됩니다.','let shares = {쌀: 45, 콩: 30, 밀: 75} as {*: number 0..100} where sum(values(shares)) == 100\nshow keys(shares)','run'))
+page('cut',"글자에서 값 꺼내기: `number '...'`, `{...} '...'`",'숫자나 맵의 종류 뒤에 정규식을 붙이면, 그 모양의 글자에서 값을 꺼내면서 확인합니다.','`tom 4.5 kg`처럼 한 줄에 값이 섞여 있는 파일이나 명령 출력을 읽을 때 씁니다. 글자 전체가 그 모양이어야 하고, 다르면 멈춥니다. 꺼낼 곳을 `( )`로 묶습니다. 맵은 칸마다 `( )` 하나씩, 적은 순서대로 들어갑니다.',
+('숫자 꺼내기','let kg = ["tom 4.5 kg", "ann 3 kg"] as [number 0..20 \'\\S+ (\\S+) kg\']\nshow sum(kg)','run'),
+('여러 값을 한꺼번에','let disks = lines("root used 41%\\ndata used 87%") as [{name: text, used: int 0..100} \'(\\S+) used (\\d+)%\']\nshow max_by(disks, d -> d.used).name','run'),
+('표의 칸에도 쓸 수 있습니다. 묶음이 없으면 글자 안의 하나뿐인 숫자를 꺼냅니다.','show csv_parse("name,weight\\n감,3 kg\\n배,4 kg") as [{name: text, weight: number \'kg$\'}]','run'),
+('모양이 다르거나 범위를 벗어나면 멈춥니다.','show ["4.5 kg", "3 lb"] as [number 0.. \'(\\S+) kg\']','run'))
 page('shape','자료의 모양: `shape`','표나 JSON에 어떤 칸이 있고 각 칸에 무엇이 들어가는지 한 줄로 적습니다.','자료가 바뀌거나 망가졌을 때 조용히 틀린 답을 내는 일을 막습니다. 이름은 대문자로 시작하고, 없어도 되는 칸은 `?`를 붙입니다.',
 ('CSV 읽기','shape Row = {name: text, hours: number 0..80, memo: text?}\n\nlet rows = read_csv("hours.csv") as [Row]\nshow sum(map(rows, r -> r.hours))','run'),
 ('값이 이상하면 몇 번째 자료의 어느 칸인지 알려줍니다.','shape Row = {name: text, hours: number 0..80}\n\nlet rows = csv_parse("name,hours\\n민수,8\\n지우,-20\\n") as [Row]\nshow sum(map(rows, r -> r.hours))','run'),
@@ -134,13 +139,18 @@ page('python','Python 부르기: `python`','Python에 있는 함수를 그대로
 ('기본 사용','show python("math.sqrt")(16)\nshow python("statistics.mean")([1, 2, 6])','run --allow-python=statistics'))
 page('other-words','다른 언어의 말을 썼을 때','`print`, `append`, `null`처럼 다른 언어에서 쓰는 말을 쓰면, Ground에서는 어떻게 적는지 알려줍니다.','AI가 틀려도 한 번에 고칠 수 있게 하려는 기능입니다. 문제는 처음 하나만이 아니라 모두 보여줍니다.',
 ('한꺼번에 알려줍니다.','let xs = [1]\nxs.append(2)\nprint(xs)\nshow null','run'))
-page('as-python','Python처럼 써도 되는 것','`[식 for x in 리스트 if 조건]`, `a if c else b`, `True`, `False`, `None`, `f"..."`, `s.startswith(p)`, `s.endswith(p)`, `s.strip()`은 Python에서처럼 써도 됩니다.','AI가 Python 버릇대로 써도 한 번에 돌아가게 하려는 것입니다. `[...]` 안의 `for`에는 이름을 하나만 쓸 수 있습니다.',
+page('as-python','Python처럼 써도 되는 것','`[식 for x in 리스트 if 조건]`, `a if c else b`, `True`, `False`, `None`, `f"..."`, `s.startswith(p)`, `s.endswith(p)`, `s.strip()`, `int(x)`, `float(x)`, `str(x)`는 Python에서처럼 써도 됩니다. JavaScript의 `조건 ? a : b`, `!x`, `&&`, `||`도 알아듣습니다.','AI가 Python 버릇대로 써도 한 번에 돌아가게 하려는 것입니다. `[...]` 안의 `for`에는 이름을 하나만 쓸 수 있습니다.',
 ('기본 사용','let xs = [3, 1, 2]\nshow [x * 2 for x in xs if x > 1]\nshow "많음" if len(xs) > 2 else "적음"','run'),
-('맵도 만들 수 있습니다.','show {w: len(w) for w in ["감", "바나나"]}','run'))
+('맵도 만들 수 있습니다.','show {w: len(w) for w in ["감", "바나나"]}','run'),
+('`int(x)`는 숫자를 잘라내지 않습니다. 정수가 아니면 멈춥니다.','show int("7") + 1\nshow int(3.7)','run'),
+('정규식의 묶음은 `.groups[0]`부터 셉니다. Python의 `.group(1)`도 되고, 묶음이 하나뿐일 때 `.groups[1]`이라고 써도 알아듣습니다.',"let line = \"고양이 4.5 kg\"\nshow match(line, '(\\S+) kg').groups[0]\nshow match(line, '(\\S+) kg').group(1)",'run'))
 page('note','스스로 알리기: `note:`','프로그램이 예상한다고 적지 않은 일이 자료에서 일어나면, Ground가 묻지 않아도 알려줍니다.','따로 적을 것은 없습니다. 0보다 작을 수 없는 두 값을 뺐는데 음수가 나왔을 때와, `lines(read(...))`나 `lines(run([...]).out)`로 읽은 것이 비어 있을 때 알립니다. 프로그램은 멈추지 않고, 알림은 오류 출력(stderr)으로 나갑니다. 읽기가 비었다는 알림은 함수 밖에서만 나옵니다.',
 ('물통보다 많은 물','let tank = {capacity: 900, level: 6400} as {capacity: number 0.., level: number 0..}\nshow "남은 자리: {tank.capacity - tank.level}"','run'),
 ('음수여도 되면 종류를 적습니다. 그러면 알리지 않습니다.','let shop = {income: 500, cost: 700} as {income: number 0.., cost: number 0..}\nlet profit: number = shop.income - shop.cost\nshow "이익: {profit}"','run'),
 ('안 되면 `where`로 적습니다. 그러면 멈춥니다.','let tank = {capacity: 900, level: 6400} as {capacity: number 0.., level: number 0..} where level <= capacity\nshow "남은 자리: {tank.capacity - tank.level}"','run'))
+page('share','저절로 나눠서 하기','목록의 항목마다 오래 걸리는 함수를 부르면, Ground가 컴퓨터의 여러 코어에 저절로 나눠 맡깁니다.','따로 적을 것은 없습니다. `map`, `filter`, `sum`, `count`, `max_by`, `min_by`, `group_by`, `count_by`, `[... for x in xs]`, `{k: v for x in xs}`에서 부르는 함수가 순수하고(`effect` 없음, 바깥의 것을 바꾸지 않음) 안에 반복이나 재귀가 있을 때입니다. 결과, 순서, 오류는 나누지 않았을 때와 똑같습니다. 30ms 넘게 남은 일만 나누므로 작은 일은 그냥 합니다. `GROUND_CORES=1`로 끄고, `GROUND_CORES=2`처럼 개수를 정할 수 있습니다. Linux에서만 나누고, Windows와 macOS에서는 차례로 합니다.',
+('기본 사용. 200개의 답을 여러 코어가 나눠서 구합니다.','fn steps(start: int)\n  example steps(6) is 8\n  var n = start\n  var count = 0\n  while n != 1 upto 1000\n    n = if n % 2 == 0 then n // 2 else 3 * n + 1\n    count += 1\n  end while\n  return count\nend steps\n\nshow max([steps(n) for n in range(1, 200)])','run'),
+('`effect`가 있는 함수는 나누지 않습니다. 순서가 중요하기 때문입니다.','fn hello(name) effect\n  show name\n  return len(name)\nend hello\n\nshow sum(map(["감", "사과"], n -> hello(n)))','run'))
 page('comment','주석: `#`','`#` 뒤는 실행하지 않습니다.','코드만 봐서는 알 수 없는 이유를 적을 때 씁니다.',
 ('기본 사용','# 이 줄은 실행되지 않음\nshow "실행됨"  # 줄 끝에도 쓸 수 있음','run'))
 

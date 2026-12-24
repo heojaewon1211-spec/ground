@@ -230,7 +230,40 @@ show int("7") + 1
 show float("2.5") * 2
 show str(3) + "a"
 show int(3.7) ?? "not whole"
-show none.n ?? 3 if false else 4"""), "big\nno x\ntrue\n8\n5.0\n3a\nnot whole\n4\n")
+show none.n ?? 3 if false else 4
+show !(n > 9) && n > 1 || false
+show match(line, '(\\d+)').group(1) + match(line, '(\\d+)').groups[1] + match(line, '([a-z]+)').group()
+show match(line, '([a-z]+)(\\d+)').groups()[1]
+show [{book: "a", days: 3}] as [{book: text, days: int 0.. by book}]"""), "big\nno x\ntrue\n8\n5.0\n3a\nnot whole\n4\ntrue\n1212ab\n12\n{\"book\": \"a\", \"days\": 3}\n")
+
+    def test_kinds_cut_values_out_of_text(self):
+        source = """let kg = ["tom 4.5 kg", "ann 3 kg"] as [number 0..20 '\\S+ (\\S+) kg']
+show sum(kg)
+show ["about -3 kg", "7 kg"] as [number 'kg$']
+let disks = lines("root used 41%\\ndata used 87%") as [{name: text, used: int 0..100} '(\\S+) used (\\d+)%' by name]
+show max_by(disks, d -> d.used).name
+show csv_parse("n,w\\na,3 kg\\nb,4 kg") as [{n: text, w: number '(.+) kg'}]
+show [{w: "4.5 kg"}, {w: 3}] as [{w: number '(.+) kg'}]
+show "3 lb" as number '(.+) kg' ?? "other"
+"""
+        for _ in range(2):  # the second run comes from the stored translation
+            self.assertEqual(self.out(source), '7.5\n-3\n7\ndata\n{"n": "a", "w": 3}\n{"n": "b", "w": 4}\n{"w": 4.5}\n{"w": 3}\nother\n')
+        self.fails("show [\"3.5 lb\"] as [number 0.. '(.+) kg']", "item 1 must be number 0.. '(.+) kg', got \"3.5 lb\"")
+        self.fails("show [\"a used 410%\"] as [{n: text, used: int 0..100} '(.+) used (.+)%']", "`used` must be int 0..100, got 410")
+        self.fails("show [\"x 3 kg\"] as [number '(\\d+) kg']", "has to cover the whole text")
+        self.fails("show \"a\" as {n: text, m: text} '(.+)'", "1 groups for 2 parts", code=2)
+
+    def test_list_of_an_effect_function(self):
+        self.assertEqual(self.out("""fn rows(xs) effect
+  push(xs, 1)
+  return [xs]
+end rows
+fn use(xs) effect
+  let mine = rows(xs)
+  mine[0][0] = 5
+  return mine
+end use
+show use([2])[0]"""), "5\n1\n")
 
     def test_shared_lists_are_followed(self):
         """A program whose functions change each other's maps, with `none` in some places: no checks are left in it, and failures read the same."""

@@ -188,10 +188,13 @@ def tokenize(src, first_line=1, inside=None):
             word = src[i:j]
             toks.append(("kw" if word in KEYWORDS else "name", word, line))
             i = j
+        elif src[i:i + 2] in ("&&", "||") or c == "!" and src[i + 1:i + 2] != "=":  # JavaScript's words
+            toks.append(("kw", {"&": "and", "|": "or"}.get(c, "not"), line))
+            i += 1 if c == "!" else 2
         else:
             op = next((o for o in OPS if src.startswith(o, i)), None)
             if op is None:
-                hints = {"&": "use `and`", "!": "use `not`", "|": "use `or`, or `|>` to pipe a value", ";": "put each statement on its own line"}
+                hints = {"&": "use `and`", "|": "use `or`, or `|>` to pipe a value", ";": "put each statement on its own line"}
                 bad(f"unexpected character {c!r}", hints.get(c))
             if op == "|>" and toks and toks[-1][0] == "nl":
                 toks.pop()  # a line may start with |> to continue the previous one
@@ -548,6 +551,7 @@ class Parser:
             outer, self.rules = self.rules, []
             out = Kind("map", fields=dict(self.items("}", self.part, "by" if self.t[self.p - 2][:2] == ("op", "[") else None)))
             out.rules, self.rules = self.rules, outer
+            self.cut(out)
             if self.t[self.p][:2] == ("name", "where"):
                 out.rules.append(self.rule(out.fields))
             if out.rules:
@@ -576,6 +580,7 @@ class Parser:
             self.p -= 1
             raise Problem("syntax", f"expected a kind, found {self.found()}", line, f"write `{KIND_WORDS[v]}`" if v in KIND_WORDS else "the kinds are " + ", ".join(KINDS) + ', also [text] for a list of texts, text? for text or none, {name: text} for a map, "a" | "b" for certain texts, and shapes you name with `shape Row = {...}`')
         out.optional = bool(self.take("?"))
+        self.cut(out)
         if out.base == "number" and (self.at("..", "-") or self.t[self.p][0] == "num"):
             out.low = None if self.at("..") else self.bound()
             self.need("..", "in a range", f"write `{v} 0..100`, `{v} 0..` or `{v} ..100`")
@@ -583,7 +588,25 @@ class Parser:
             if out.low is not None and out.high is not None and out.low > out.high:
                 raise Problem("syntax", f"the range {out.low}..{out.high} is empty", line, "put the smaller number first")
             out.optional = bool(self.take("?")) or out.optional
+        self.cut(out)
         return out
+
+    def cut(self, kind):
+        """The pattern behind a number or a map: `number 0.. '(\\S+) kg'`, `{name: text, used: int} '(\\S+) used (\\d+)%'`."""
+        k, v, line = self.t[self.p]
+        if kind.base != "number" and kind.fields is None or kind.cut or k != "raw" and not (k == "str" and len(v) == 1 and isinstance(v[0], str)):
+            return
+        import re
+        self.next()
+        kind.cut = v if k == "raw" else v[0]
+        try:
+            n = re.compile(kind.cut).groups
+        except re.error as e:
+            raise Problem("syntax", f"the pattern {kind.cut!r} is not a regular expression: {e}", line) from None
+        if kind.fields is None and n > 1:
+            raise Problem("syntax", f"the pattern of one number has {n} groups", line, "put `( )` only around the number")
+        if kind.fields is not None and n != len(kind.fields):
+            raise Problem("syntax", f"the pattern has {n} groups for {len(kind.fields)} parts", line, "write one `( )` for each part, in the same order: `{name: text, age: int} '(\\S+) is (\\d+)'`")
 
     def also(self, item):
         """`where` may also stand behind `by name` or behind the `]`; it is about each item all the same."""
@@ -791,7 +814,13 @@ class Parser:
             if self.take("("):
                 args = self.items(")", self.argument)
                 word = e[2] if e[0] == "name" and len(args) == 1 and args[0][0] != "named" and e[2] not in self.own else None
-                if word == "int":  # Python's names. This `int` never cuts anything off: 3.7 is a failure
+                kept = groups_of(e[2]) if e[0] == "field" else None
+                if kept and e[3] == "groups" and not args:
+                    pass  # `match(...).groups()`, as in Python
+                elif kept and e[3] == "group" and (not args or len(args) == 1 and args[0][0] == "lit" and args[0][2].__class__ is int):
+                    n = args[0][2] if args else 0
+                    e = ("index", line, ("field", line, e[2], "groups"), ("lit", line, n - 1)) if n > 0 else ("field", line, e[2], "text")
+                elif word == "int":  # Python's names. This `int` never cuts anything off: 3.7 is a failure
                     e = ("as", line, args[0], Kind("number", form="int"))
                 else:
                     e = ("call", line, ("name", line, {"float": "number", "str": "text"}[word]) if word in ("float", "str") else e, args)
@@ -895,11 +924,52 @@ def soften(toks, line_start=True):
             first = toks[i - 1][0] == "nl" if i else line_start
             if not first or t[1] == "end" and toks[i + 1][0] == "op" and toks[i + 1][1] in ("=", "+=", "-=", "*=", "/=", ".", "["):
                 toks[i] = ("name", *t[1:])
-        elif t[0] == "kw" and t[1] == "by" and (not i or toks[i - 1][0] in ("nl", "op", "kw") and toks[i - 1][1] not in (")", "]", "}", "true", "false", "none", "end")):
+        elif t[0] == "kw" and t[1] == "by" and (not i or toks[i - 1][0] in ("nl", "op", "kw") and toks[i - 1][1] not in (")", "]", "}", "true", "false", "none", "end", "..", "?")):
             toks[i] = ("name", *t[1:])  # `by` joins two things in `settle x by y`; where nothing stands before it, it is a name
     return toks
 
 
+def groups_of(e):
+    """The pattern and its number of groups when e is `match(x, 'pattern')`, else None."""
+    if e[0] != "call" or not e[3] or not (e[2][0] == "name" and e[2][2] == "match" and len(e[3]) == 2 or e[2][0] == "field" and e[2][3] == "match" and len(e[3]) == 1):
+        return None
+    if e[3][-1][0] != "lit" or e[3][-1][2].__class__ is not str:
+        return None
+    import re
+    try:
+        return e[3][-1][2], re.compile(e[3][-1][2]).groups
+    except re.error:
+        return None
+
+
+def counted(body):
+    """`.groups[1]` for the only group, as with Python's `m.group(1)`: groups count from 0, so with that number the program
+    can only fail. When a pattern's last number is one too high and 0 is never used, all numbers of that pattern are one too high."""
+    used = {}
+
+    def look(e):
+        if isinstance(e, (tuple, list)) and e:
+            if e[0] == "index" and len(e) == 4 and e[3].__class__ is tuple and e[3][0] == "lit" and e[3][2].__class__ is int and e[2][0] == "field" and e[2][3] == "groups":
+                known = groups_of(e[2][2])
+                if known:
+                    used.setdefault(known, set()).add(e[3][2])
+            for x in e:
+                look(x)
+
+    def shift(e):
+        if isinstance(e, list):
+            return [shift(x) for x in e]
+        if not isinstance(e, tuple) or not e:
+            return e
+        if e[0] == "index" and len(e) == 4 and e[2][0] == "field" and e[2][3] == "groups" and (groups_of(e[2][2]) in wrong or e[3][2:] == (1,) and (groups_of(e[2][2]) or (0, 0))[1] == 1):
+            return (*e[:2], shift(e[2]), (*e[3][:2], e[3][2] - 1))
+        return tuple(shift(x) for x in e)
+    look(body)
+    wrong = {known for known, at in used.items() if known[1] and max(at) == known[1] and min(at) > 0}
+    return shift(body) if wrong or any(known[1] == 1 and 1 in at for known, at in used.items()) else body
+
+
 def parse(src):
     p = Parser(soften(tokenize(src)))
-    return p.program(), p
+    body = p.program()
+    return counted(body) if ".groups[" in src else body, p

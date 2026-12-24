@@ -32,4 +32,4 @@ a.gnd:4: undefined: `null` is not defined
 
 ---
 
-[← 이전: Python 부르기](32-python.md) | [목차](../README.md#문법-하나씩-보기) | [다음: Python처럼 써도 되는 것 →](34-as-python.md)
+[← 이전: Python 부르기](33-python.md) | [목차](../README.md#문법-하나씩-보기) | [다음: Python처럼 써도 되는 것 →](35-as-python.md)

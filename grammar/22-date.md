@@ -37,4 +37,4 @@ a.gnd:1: failure: add_days: '2026-02-30' is not a date like 2026-12-31
 
 ---
 
-[← 이전: 하나만 고르기](20-pick.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 실패 처리 →](22-failure.md)
+[← 이전: 하나만 고르기](21-pick.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 실패 처리 →](23-failure.md)

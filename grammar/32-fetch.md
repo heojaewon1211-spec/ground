@@ -24,4 +24,4 @@ a.gnd:1: permission: fetching from `example.com` is not allowed
 
 ---
 
-[← 이전: 권한](30-allow.md) | [목차](../README.md#문법-하나씩-보기) | [다음: Python 부르기 →](32-python.md)
+[← 이전: 권한](31-allow.md) | [목차](../README.md#문법-하나씩-보기) | [다음: Python 부르기 →](33-python.md)
