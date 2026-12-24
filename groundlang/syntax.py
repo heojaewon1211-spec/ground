@@ -243,6 +243,7 @@ class Parser:
         self.promises = None  # `ensures` lines, likewise
         self.kinds = {}       # `var` names with a declared kind
         self.rules, self.ruled, self.keyed = [], [], []  # `where` and `by` in kinds
+        self.inner = []       # for each open `{` of a kind: the pattern that stood inside, but belongs behind the `}`
         self.key = None       # `by name` found inside the braces of an item
         self.own = {b[1] for a, b in zip(toks, toks[1:]) if a[0] == "kw" and a[1] in ("fn", "let", "var")}  # names that the program gives itself
         self.also_holds = None  # the `where` behind a `let`, on its way to become a `require`
@@ -544,13 +545,21 @@ class Parser:
         elif v == "{" and k == "op":
             if self.at("*") and self.t[self.p + 1][:2] == ("op", ":"):
                 self.p += 2
+                self.inner.append(None)
                 out = Kind("map", item=self.kind())
+                self.inner.pop()
                 self.need("}", "to close the kind of a map", "write `{*: number 0..100}` when every value has the same kind, whatever the keys are")
                 out.optional = bool(self.take("?"))
                 return out
             outer, self.rules = self.rules, []
+            self.inner.append(())
             out = Kind("map", fields=dict(self.items("}", self.part, "by" if self.t[self.p - 2][:2] == ("op", "[") else None)))
             out.rules, self.rules = self.rules, outer
+            moved = self.inner.pop()
+            if moved and moved[1] == len(out.fields):
+                out.cut = moved[0]
+            elif moved:
+                raise Problem("syntax", f"the pattern has {moved[1]} groups for {len(out.fields)} parts", line, "write one `( )` for each part, in the same order: `{name: text, age: int} '(\\S+) is (\\d+)'`")
             self.cut(out)
             if self.t[self.p][:2] == ("name", "where"):
                 out.rules.append(self.rule(out.fields))
@@ -604,6 +613,9 @@ class Parser:
         except re.error as e:
             raise Problem("syntax", f"the pattern {kind.cut!r} is not a regular expression: {e}", line) from None
         if kind.fields is None and n > 1:
+            if self.at("}") and self.inner and self.inner[-1] is not None:  # `{name: text, cm: number '(.+) (.+) cm'}`: meant for the whole map
+                self.inner[-1], kind.cut = (kind.cut, n), None
+                return
             raise Problem("syntax", f"the pattern of one number has {n} groups", line, "put `( )` only around the number")
         if kind.fields is not None and n != len(kind.fields):
             raise Problem("syntax", f"the pattern has {n} groups for {len(kind.fields)} parts", line, "write one `( )` for each part, in the same order: `{name: text, age: int} '(\\S+) is (\\d+)'`")

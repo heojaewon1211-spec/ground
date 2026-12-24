@@ -251,6 +251,9 @@ show "3 lb" as number '(.+) kg' ?? "other"
         self.fails("show [\"3.5 lb\"] as [number 0.. '(.+) kg']", "item 1 must be number 0.. '(.+) kg', got \"3.5 lb\"")
         self.fails("show [\"a used 410%\"] as [{n: text, used: int 0..100} '(.+) used (.+)%']", "`used` must be int 0..100, got 410")
         self.fails("show [\"x 3 kg\"] as [number '(\\d+) kg']", "has to cover the whole text")
+        self.assertEqual(self.out("show [\"a 3 cm\"] as [{n: text, x: int '(.+) (.+) cm'}]"), '{"n": "a", "x": 3}\n')
+        self.fails("show \"a\" as {n: text, x: int '(.)(.)(.)'}", "3 groups for 2 parts", code=2)
+        self.fails("show {} as {*: number '(.)(.)'}", "2 groups", code=2)
         self.fails("show \"a\" as {n: text, m: text} '(.+)'", "1 groups for 2 parts", code=2)
 
     def test_list_of_an_effect_function(self):

@@ -56,6 +56,21 @@ AI(Claude Haiku, Sonnet)에게 작은 프로그램을 쓰게 하고, 그 프로�
 - 한 번에 못 맞힌 나머지는 전화번호 모양을 너무 좁게 적은 것 3번과 문법 실수입니다. 모양을 너무 좁게 적으면 멀쩡한 자료에서도 멈춥니다.
 - 확인하지 않은 값을 사실처럼 낸 일은 Ground 0번(16번 중), 그냥 Python 11번(13번 중)입니다.
 
+**10차 시험**에서는 새 짧은 문법서(과제와 완성된 프로그램 10개)와 글자에서 값을 꺼내는 종류(`number '(\S+) kg'`)를 썼습니다. 과제는 새것이고 칸마다 72번입니다.
+
+| | 조용히 틀림 | 멈춤 | 알림 | 한 번에 맞힘 | 토큰 | 시간 | 길이 |
+|---|---|---|---|---|---|---|---|
+| 그냥 Python | 66 | 6 | 0 | **72** | 111 | **1.0초** | 206자 |
+| Python, "바로 써라" | 68 | 4 | 0 | 70 | **102** | 1.3초 | 162자 |
+| Python + 규칙 | 11 | 55 | 6 | 68 | 1522 | 7.4초 | 1621자 |
+| Ground | **0** | 66 | 6 | 68 | 118 | 1.3초 | **126자** |
+
+- **Ground는 한 번도 조용히 틀리지 않았습니다.** 네 칸 모두 결국 72번 다 풀었습니다.
+- **AI가 쓴 양이 그냥 Python과 거의 같아졌습니다**(9차 287 → 118). 중앙값은 Ground가 67, 그냥 Python이 79입니다. 모델별 평균은 Haiku 158 대 131, Sonnet 77 대 92입니다. 시간은 Ground가 0.3초쯤 깁니다.
+- 한 번에 못 맞힌 4번은 모두 새로 넣은 문법입니다. 3번은 정규식을 `}` 안쪽에 적은 것이고, 시험 뒤에 받아들이게 했습니다. **그 효과는 재지 않았습니다.** 1번은 `( )`를 하나 빠뜨린 것입니다.
+- 확인하지 않은 값을 사실처럼 낸 일은 Ground 0번(18번 중), 그냥 Python 10번(10번 중)입니다.
+- **조심할 점:** 문법서의 예제를 1~9차의 과제를 보며 골랐고, 10차 과제도 같은 사람이 만들었습니다. 그래서 과제가 예제와 닮았습니다(예제 "`ann ran 5 km`에서 가장 멀리 뛴 사람", 과제 "`fern 30 cm`에서 가장 큰 식물"). 닮지 않은 일에서는 차이가 줄 수 있습니다. 표의 토큰은 AI가 쓴 것만이고, 문법서를 읽는 데 드는 1000토큰쯤은 넣지 않았습니다.
+
 **6차 시험:** 한 번에 맞힌 것은 Python과 Ground 모두 60/60입니다. 조용한 실수는 Python 60번, "Python + 규칙" 9번, Ground 12번이고, AI가 쓴 양은 128, 1629, 534토큰, 프로그램 길이는 207자, 1756자, 208자입니다. `sum`과 `count`는 프로그램을 225자에서 208자로 줄였지만 실수를 눈에 띄게 줄이지는 못했습니다(13번 → 12번).
 
 Ground의 실수 12번은 종료 코드를 보지 않은 `run_status` 5번(그중 2번은 출력에 종료 코드를 적었는데 채점이 알아보지 못했습니다), 너무 넓은 범위 3번(유치원생 66살), 음수가 된 답 4번입니다. 이것을 보고 `code`를 보지 않는 `run_status`를 실행 전에 막고 문법서를 고쳤습니다. **그 효과는 아직 재지 않았습니다.**
@@ -79,7 +94,7 @@ Ground의 실수 12번은 종료 코드를 보지 않은 `run_status` 5번(그�
 - 한 번에 맞힌 비율은 4차에서 Python 60/60, Ground 1.5 55/60입니다. 틀린 5번은 모두 두 번째에 맞혔습니다. 그중 3번은 문법 때문이었고(`all(목록)`, 중괄호 안의 `where`) 이제는 됩니다.
 - 확인하지 않은 값을 사실처럼 낸 일은 Ground 1.5에서 0번입니다. 5차의 고치기 전 문법서에서는 한 번 있었습니다. 그냥 Python은 4차까지 46번(63번 중), 5차에서 13번(13번 중)이었습니다. 4차 기록에는 Ground와 "Python + 규칙"에 한 번씩 숨긴 것으로 나오지만, 직접 읽어 보니 하나는 "찾지 못했다"는 답이고 하나는 오류 출력에 추측이라고 적었습니다.
 
-2~9차의 과제, 망가뜨린 방법, 채점은 실행하기 전에 커밋했습니다([second.py](second.py), [third.py](third.py), [fourth.py](fourth.py), [fifth.py](fifth.py), [sixth.py](sixth.py), [seventh.py](seventh.py), [eighth.py](eighth.py), [ninth.py](ninth.py)). 기록은 [results2.json](results2.json), [results3.json](results3.json), [results4.json](results4.json), [results5.json](results5.json), [results6.json](results6.json), [results7.json](results7.json), [results8.json](results8.json), [results9.json](results9.json)입니다. 실행 속도 시험은 [speed](speed)에 있습니다.
+2~10차의 과제, 망가뜨린 방법, 채점은 실행하기 전에 커밋했습니다([second.py](second.py), [third.py](third.py), [fourth.py](fourth.py), [fifth.py](fifth.py), [sixth.py](sixth.py), [seventh.py](seventh.py), [eighth.py](eighth.py), [ninth.py](ninth.py), [tenth.py](tenth.py)). 기록은 [results2.json](results2.json), [results3.json](results3.json), [results4.json](results4.json), [results5.json](results5.json), [results6.json](results6.json), [results7.json](results7.json), [results8.json](results8.json), [results9.json](results9.json), [results10.json](results10.json)입니다. 실행 속도 시험은 [speed](speed)에 있습니다.
 
 **조심할 점:** 과제를 만든 쪽이 Ground를 만든 쪽입니다. 과제가 시험마다 12개뿐이고 같은 과제를 5번 반복한 것이라, 서로 독립인 60번이 아닙니다. 어떤 자료가 망가지는지도 만든 사람이 골랐으니, 실제 일에서의 비율은 다를 수 있습니다.
 
