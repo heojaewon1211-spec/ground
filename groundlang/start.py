@@ -19,7 +19,7 @@ def stamp():
     """Changes whenever Ground or Python does."""
     here = os.path.dirname(os.path.abspath(__file__))
     out = [__version__, sys.version]
-    for name in ("basic", "syntax", "check", "compiler", "facts", "runtime", "builtin", "permit"):
+    for name in ("basic", "syntax", "check", "compiler", "facts", "runtime", "builtin", "permit", "doubt"):
         try:
             s = os.stat(os.path.join(here, name + ".py"))
             out.append((s.st_mtime_ns, s.st_size))
@@ -167,9 +167,16 @@ def quickly(argv):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
-    from .builtin import ARGS
-    ARGS[:] = argv[at + 1:]
+    from . import builtin as B
+    B.ARGS[:] = argv[at + 1:]
     sys.setrecursionlimit(5000)
+    try:
+        return started(space, mains, lines)
+    finally:
+        B.say_doubts()
+
+
+def started(space, mains, lines):
     try:
         for name in mains:
             space[name]()

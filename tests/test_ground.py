@@ -33,6 +33,37 @@ class Language(unittest.TestCase):
                     self.assertNotEqual(got[0], "static", got)
                     self.assertEqual(got, fuzz.outcome(src, True), src)
 
+    def test_doubts(self):
+        """Ground speaks up by itself when data does something that the program did not say it expected."""
+        head = 'let t = {a: 5, b: 9} as {a: number 0.., b: number 0..}\n'
+        for code, notes in ((head + "show t.a - t.b", 1), (head + "show t.b - t.a", 0), (head + "let d: number = t.a - t.b\nshow d", 0), (head + "show abs(t.a - t.b)", 0), (head + "show t.a - t.b < 0", 0),
+                            (head + "let ts = [t] as [{a: number 0.., b: number 0..}]\nshow map(ts, x -> x.a - x.b)", 1), (head + "show t.a - 9", 0), ("let t = {a: 5, b: 9} as {a: number, b: number}\nshow t.a - t.b", 0),
+                            ('show (seconds("09:00") - seconds("10:00")) // 60', 1), ("fn f(a: int 0.., b: int 0..)\n  example f(2, 1) is 1\n  return a - b\nend f\nshow f(1, 2)", 1),
+                            ("fn f(a: int 0.., b: int 0..) -> number\n  example f(2, 1) is 1\n  return a - b\nend f\nshow f(1, 2)", 0),
+                            ('show len(lines(read("no.txt")))', 1), ('show len(lines(read("no.txt")) ?? [])', 0), ('show len(lines(read("p.gnd")))', 0)):
+            with open(os.path.join(self.tmp.name, "no.txt"), "w"):
+                pass
+            for _ in range(2):  # translated, then stored
+                r = self.go(code)
+                self.assertEqual((r.returncode, r.stderr.count("note:")), (0, notes), code + r.stderr)
+                self.assertNotIn("note:", r.stdout)
+
+    def test_text_with_a_form(self):
+        self.assertEqual(self.out("let xs = [\"a@b\", \"c@d\"] as [text '\\S+@\\S+']\nshow len(xs)"), "2\n")
+        self.fails("show [\"a@b\", \"error 5\"] as [text '\\S+@\\S+']", "item 2 must be text '\\S+@\\S+', got \"error 5\"")
+        self.assertEqual(self.out("show {a: \"x1\"} as {a: text 'x\\d'?}\nshow [\"q\"] as [text 'x'] ?? \"no\""), '{"a": "x1"}\nno\n')
+
+    def test_where_behind_a_let(self):
+        self.assertEqual(self.out("let m = {a: 40, b: 60} as {*: number 0..100} where sum(values(m)) == 100\nshow keys(m)"), "a\nb\n")
+        self.fails("let m = {a: 40, b: 90} as {*: number 0..100} where sum(values(m)) == 100\nshow keys(m)", "p.gnd:1", "`m` breaks what stands after `where`")
+        self.fails("fn f(x) effect\n  if x > 0\n    let y = x where y < 5\n    show y\n  end if\nend f\nf(3)\nf(7)", "p.gnd:3")
+
+    def test_maps_made_by_a_loop(self):
+        self.assertEqual(self.out('let ws = ["a", "b", "a"]\nshow {w: len(w) for w in ws}\nshow {w + "!": {n: 1} for w in ws if w != "b"}\nlet rows = [{k: "x", v: 3}]\nshow {r.k: r.v for r in rows}\nshow {for_: 1, b: [x for x in ws]}'),
+                         '{"a": 1, "b": 1}\n{"a!": {"n": 1}}\n{"x": 3}\n{"for_": 1, "b": ["a", "b", "a"]}\n')
+        self.fails("show {[1]: 2 for x in [1]}", "the key must be")
+        self.fails("show {x for x in [1]}", "unique(list)", code=2)
+
     def test_same_name_outside_a_function(self):
         out = self.go("let n = 5\nlet rows = [1, 2]\nfn own(rows) effect\n  let n = len(rows)\n  return n\nend own\nfn outer() effect\n  return n\nend outer\nshow [own([7]), outer(), n, rows[1]]\n", verb=("run",))
         self.assertIn("1\n5\n5\n2", out.stdout + out.stderr)
@@ -433,7 +464,7 @@ show max_by(["ann", "bob", "ann"], a -> count(["ann", "bob", "ann"], b -> a == b
         with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as f:
             readme = f.read()
         guide = ground("guide", "all").stdout
-        for name in list(builtin.PURE) + list(builtin.EFFECT):
+        for name in [n for n in (*builtin.PURE, *builtin.EFFECT) if "\u00b7" not in n]:
             self.assertRegex(readme, rf"\b{name}\b")
             self.assertRegex(guide, rf"\b{name}\b")
         for word in KEYWORDS - {"true", "false"}:

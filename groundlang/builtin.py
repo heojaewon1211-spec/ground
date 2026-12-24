@@ -683,6 +683,38 @@ def python(name):
     raise Failure(f"python: there is no {name}")
 
 
+DOUBTS = {}  # place -> what a program did not say it expected, see doubt.py
+
+
+@pure("ntt", name="below\u00b7")
+def below(v, place, source):
+    if v < 0 and len(DOUBTS) < 5:
+        DOUBTS.setdefault(place, (source, f"two amounts leave {text(v)}, which is below zero", "say what must hold, `as {...} where b <= a`, or that it is fine, `let change: number = a - b`"))
+    return v
+
+
+@pure("ttt", name="empty\u00b7")
+def empty(v, place, source):
+    if not v.strip() and len(DOUBTS) < 5:
+        DOUBTS.setdefault(place, (source, "what was read is empty: it has not a single line", "when that is fine, write `?? []` behind it"))
+    return v
+
+
+@pure("l", name="pairs\u00b7")
+def pairs(xs):
+    """`{k: v for x in xs}`: a later one takes the place of an earlier one, as in Python."""
+    return {a_key(k, "a map"): v for k, v in xs}
+
+
+def say_doubts():
+    """After the program, on the error output, so that nothing that reads its output is disturbed."""
+    if DOUBTS:
+        sys.stdout.flush()
+        for place, (source, words, fix) in DOUBTS.items():
+            print(f"{place}: note: {words}\n    {place.rsplit(':', 1)[1]} | {source}\n    fix: {fix}", file=sys.stderr)
+        DOUBTS.clear()
+
+
 ARGS = []
 FOREIGN = []  # Python functions that were asked for
 effect("", name="args")(lambda: list(ARGS))
@@ -698,11 +730,11 @@ def push(xs, v):
 # What each built-in returns, where that is always the same kind.
 RESULT = {}
 for _kind, _names in {
-    "number": "days_between len count find sum abs round number seconds mtime size now",
-    "text": "add_days weekday csv_text fetch today text kind join trim lower upper replace repeat escape hash basename dirname path_join relative json_text match_replace read env cwd home absolute stdin",
+    "number": "below\u00b7 days_between len count find sum abs round number seconds mtime size now",
+    "text": "empty\u00b7 add_days weekday csv_text fetch today text kind join trim lower upper replace repeat escape hash basename dirname path_join relative json_text match_replace read env cwd home absolute stdin",
     "bool": "starts ends has any all glob_match exists is_file",
     "list": "csv_parse read_csv lines split keys values reverse map filter range match_all sort unique push read_jsonl files args",
-    "map": "group_by count_by key_by match run run_status",
+    "map": "group_by count_by key_by match run run_status pairs\u00b7",
 }.items():
     for _name in _names.split():
         RESULT[_name] = _kind
@@ -726,6 +758,8 @@ def allowed(v, spec):
         return False
     if spec.choices and v not in spec.choices:
         return False
+    if spec.form and spec.form[0] == "'":
+        return rx(spec.form[1:-1]).fullmatch(v) is not None
     return not (spec.form == "date" and not day(v) or spec.form == "time" and not re.fullmatch(CLOCK, v, re.ASCII))
 
 
@@ -742,7 +776,7 @@ def kind_text(spec, inside=False):
         out = " | ".join(json.dumps(c, ensure_ascii=False) for c in spec.choices)
     else:
         low, high = ("" if x is None else text(x) for x in (spec.low, spec.high))
-        out = (spec.form or spec.base) + (f" {low}..{high}" if low or high else "")
+        out = f"text {spec.form}" if spec.form and spec.form[0] == "'" else (spec.form or spec.base) + (f" {low}..{high}" if low or high else "")
     return out + ("?" if spec.optional else "")
 
 
