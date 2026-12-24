@@ -1,0 +1,22 @@
+let near = {}
+for i in range(0, 20000)
+  near[i] = [(i * 2 + 1) % 20000, (i * 3 + 2) % 20000, (i + 7) % 20000]
+end for
+fn reach(near, start: int)
+  example reach({0: [1], 1: []}, 0) is 2
+  let seen = {}
+  seen[start] = true
+  let todo = [start]
+  var at = 0
+  while at < len(todo) upto 100000
+    for n in near[todo[at]]
+      if n not in seen
+        seen[n] = true
+        push(todo, n)
+      end if
+    end for
+    at += 1
+  end while
+  return len(seen)
+end reach
+show "reached: {reach(near, 0) + reach(near, 5) + reach(near, 9)}"

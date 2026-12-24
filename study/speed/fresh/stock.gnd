@@ -1,0 +1,15 @@
+let stock = {}
+for i in range(0, 200000)
+  let shop = "s{i % 7}"
+  let item = "i{i % 50}"
+  if shop not in stock
+    stock[shop] = {}
+  end if
+  if item not in stock[shop]
+    stock[shop][item] = 0
+  end if
+  stock[shop][item] += i % 9
+end for
+for shop in sort(keys(stock))
+  show "{shop}: {len(stock[shop])} items, {sum(values(stock[shop]))} pieces"
+end for

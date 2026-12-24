@@ -1,0 +1,22 @@
+fn prime(n: int)
+  example prime(7) is true
+  example prime(9) is false
+  if n < 2
+    return false
+  end if
+  var d = 2
+  while d * d <= n upto n
+    if n % d == 0
+      return false
+    end if
+    d += 1
+  end while
+  return true
+end prime
+var n = 0
+for i in range(0, 40000)
+  if prime(i)
+    n += 1
+  end if
+end for
+show "primes: {n}"

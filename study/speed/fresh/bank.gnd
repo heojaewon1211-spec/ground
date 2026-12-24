@@ -1,0 +1,20 @@
+let accounts = [{name: "a{i}", money: 100, log: []} for i in range(0, 50)]
+fn move_money(accounts, a: int, b: int, amount: int) effect
+  let from = accounts[a]
+  let to = accounts[b]
+  if from.money < amount
+    return false
+  end if
+  from.money -= amount
+  to.money += amount
+  push(from.log, -amount)
+  push(to.log, amount)
+  return true
+end move_money
+var failed = 0
+for i in range(0, 60000)
+  if not move_money(accounts, i % 50, (i * 7 + 3) % 50, i % 40)
+    failed += 1
+  end if
+end for
+show "failed: {failed}, money: {sum(accounts, a -> a.money)}, longest: {max([len(a.log) for a in accounts])}"

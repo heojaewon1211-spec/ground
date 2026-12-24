@@ -1,0 +1,27 @@
+fn step(cells: [[int]])
+  example step([[0, 1, 0], [0, 1, 0], [0, 1, 0]]) is [[0, 0, 0], [1, 1, 1], [0, 0, 0]]
+  let rows = len(cells)
+  let cols = len(cells[0])
+  let next = [[0 for c in range(0, cols)] for r in range(0, rows)]
+  for r in range(0, rows)
+    for c in range(0, cols)
+      var near = 0
+      for a in range(max(0, r - 1), min(rows, r + 2))
+        for b in range(max(0, c - 1), min(cols, c + 2))
+          if a != r or b != c
+            near += cells[a][b]
+          end if
+        end for
+      end for
+      if near == 3 or near == 2 and cells[r][c] == 1
+        next[r][c] = 1
+      end if
+    end for
+  end for
+  return next
+end step
+var cells = [[if (r * 7 + c * 3) % 5 == 0 then 1 else 0 for c in range(0, 60)] for r in range(0, 60)]
+for i in range(0, 40)
+  cells = step(cells)
+end for
+show "alive: {sum(cells, row -> sum(row))}"

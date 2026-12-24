@@ -1,0 +1,29 @@
+fn add(node, x: int) effect
+  if x < node.value
+    if node.left == none
+      node.left = {value: x, left: none, right: none}
+    else
+      add(node.left, x)
+    end if
+  else
+    if node.right == none
+      node.right = {value: x, left: none, right: none}
+    else
+      add(node.right, x)
+    end if
+  end if
+end add
+fn depth(node)
+  example depth(none) is 0
+  if node == none
+    return 0
+  end if
+  return 1 + max(depth(node.left), depth(node.right))
+end depth
+let root = {value: 5000, left: none, right: none}
+var x = 1
+for i in range(0, 5000)
+  x = (x * 211 + 7) % 10007
+  add(root, x)
+end for
+show "depth: {depth(root)}"

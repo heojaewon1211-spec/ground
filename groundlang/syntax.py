@@ -241,6 +241,7 @@ class Parser:
         self.kinds = {}       # `var` names with a declared kind
         self.rules, self.ruled, self.keyed = [], [], []  # `where` and `by` in kinds
         self.key = None       # `by name` found inside the braces of an item
+        self.own = {b[1] for a, b in zip(toks, toks[1:]) if a[0] == "kw" and a[1] in ("fn", "let", "var")}  # names that the program gives itself
         self.also_holds = None  # the `where` behind a `let`, on its way to become a `require`
         self.shapes, self.named = {}, []  # what `shape` lines define, and where shapes are used
 
@@ -651,6 +652,10 @@ class Parser:
             cond = self.pipe()
             self.need("else", "in `a if c else b`", "an `if` expression needs both branches")
             return ("ifx", line, cond, a, self.expr())
+        if self.take("?"):  # that of C and JavaScript: `c ? a : b`
+            b = self.expr()
+            self.need(":", "in `c ? a : b`", "write `if c then a else b`")
+            return ("ifx", line, a, b, self.expr())
         return a
 
     def map_or_loop(self, line):
@@ -757,7 +762,12 @@ class Parser:
             elif self.at(*ops):
                 op = self.next()[1]
                 right = self.binary(level + 1)
-                left = ("logic" if level < 2 else "bin", line, op, left, right)
+                if op in ("==", "!=") and right[0] == "lit" and right[2] is None and left[0] == "call" and left[2][0] == "name" and left[2][2] == "match" and len(left[3]) == 2:
+                    # `match` never gives none, it fails. Python's `match(..) == none` can only ask whether the pattern is there.
+                    left = ("bin", line, "matches", *left[3])
+                    left = left if op == "!=" else ("not", line, left)
+                else:
+                    left = ("logic" if level < 2 else "bin", line, op, left, right)
             else:
                 return self.as_kind(left) if level == 4 else left
             if level == 3:
@@ -780,7 +790,11 @@ class Parser:
             line = self.line()
             if self.take("("):
                 args = self.items(")", self.argument)
-                e = ("call", line, e, args)
+                word = e[2] if e[0] == "name" and len(args) == 1 and args[0][0] != "named" and e[2] not in self.own else None
+                if word == "int":  # Python's names. This `int` never cuts anything off: 3.7 is a failure
+                    e = ("as", line, args[0], Kind("number", form="int"))
+                else:
+                    e = ("call", line, ("name", line, {"float": "number", "str": "text"}[word]) if word in ("float", "str") else e, args)
             elif self.take("["):
                 start = ("lit", line, 0) if self.at(":") else self.expr()
                 if self.take(":"):

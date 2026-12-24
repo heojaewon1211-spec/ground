@@ -1,0 +1,20 @@
+fn longest(s: text)
+  example longest("babad") is "bab"
+  var best = ""
+  for i in range(0, len(s))
+    for wide in [0, 1]
+      var a = i
+      var b = i + wide
+      while a >= 0 and b < len(s) and s[a] == s[b] upto len(s)
+        a -= 1
+        b += 1
+      end while
+      if b - a - 1 > len(best)
+        best = s[a + 1:b]
+      end if
+    end for
+  end for
+  return best
+end longest
+let line = join(map(range(0, 300), i -> text(i * i % 7)), "")
+show "longest: {len(longest(line))}"

@@ -1,0 +1,37 @@
+fn put_in(heap, item) effect
+  push(heap, item)
+  var i = len(heap) - 1
+  while i > 0 and heap[(i - 1) // 2][0] > heap[i][0] upto 64
+    let up = (i - 1) // 2
+    let keep = heap[up]
+    heap[up] = heap[i]
+    heap[i] = keep
+    i = up
+  end while
+end put_in
+let edges = {}
+for i in range(0, 3000)
+  edges[i] = [[(i * 7 + 1) % 3000, i % 9 + 1], [(i * 3 + 2) % 3000, i % 5 + 2], [(i + 1) % 3000, 9]]
+end for
+let far = {}
+far[0] = 0
+let heap = []
+put_in(heap, [0, 0])
+var at = 0
+var steps = 0
+while at < len(heap) upto 100000
+  let cost = heap[at][0]
+  let node = heap[at][1]
+  at += 1
+  if far[node] == cost
+    steps += 1
+    for edge in edges[node]
+      let next = cost + edge[1]
+      if edge[0] not in far or next < far[edge[0]]
+        far[edge[0]] = next
+        push(heap, [next, edge[0]])
+      end if
+    end for
+  end if
+end while
+show "steps: {steps}, farthest: {max(values(far))}"

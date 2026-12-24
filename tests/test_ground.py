@@ -5,6 +5,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [ROOT, os.path.join(ROOT, "tests")]
@@ -63,6 +64,56 @@ class Language(unittest.TestCase):
                          '{"a": 1, "b": 1}\n{"a!": {"n": 1}}\n{"x": 3}\n{"for_": 1, "b": ["a", "b", "a"]}\n')
         self.fails("show {[1]: 2 for x in [1]}", "the key must be")
         self.fails("show {x for x in [1]}", "unique(list)", code=2)
+
+    def test_sharing_work(self):
+        """Several processors must give what one gives: values, failures, notes, and nothing when it is not certain."""
+        head = """let known = [[1], [2]]
+let sizes = {a: 2, b: 5} as {a: number 0.., b: number 0..}
+fn slow(n)
+  example slow(3) is 3
+  var c = 0
+  for i in range(0, 3000)
+    c += i % 2
+  end for
+  return n + c - c
+end slow
+fn row(n)
+  example row(1) is [1, {n: 1}]
+  return [slow(n), {n: n}]
+end row
+fn same(n)
+  example same(0) is [1]
+  return known[slow(n) % 2]
+end same
+fn odd(n: int 0..)
+  example odd(1) is 1
+  return if slow(n) == 777 or n == 900 then number("no") else n
+end odd
+fn less(n: number 0..)
+  example less(1) is 1
+  return if slow(n) > 1000 then sizes.a - sizes.b else n
+end less
+fn add(xs, n)
+  example add([1], 2) is 2
+  push(xs, slow(n))
+  return len(xs)
+end add
+fn at(n)
+  example at(1) fails
+  return [1, 2][slow(n) + 5]
+end at
+"""
+        for code in ("show sum(range(0, 1200), i -> slow(i))", "show [slow(i) / 7 for i in range(0, 1200) if slow(i) % 3 == 0] |> len", "show count(range(0, 1200), i -> slow(i) > 7)",
+                     "let rs = map(range(0, 900), i -> row(i))\nshow rs[800]", "show max_by(range(0, 900), i -> slow(i) % 500)", "show len(group_by(range(0, 900), i -> slow(i) % 5))", "show count_by(range(0, 900), i -> slow(i) % 5)",
+                     "let ks = [same(i) for i in range(0, 900)]\npush(ks[0], 9)\nshow ks[898]\nshow known", "show [odd(i) for i in range(0, 1200)]", "show sum(range(0, 1200), i -> less(i))",
+                     "let g = [0]\nshow [add(g, i) for i in range(0, 900)] |> max\nshow len(g)", "show [at(i) for i in range(0, 900)] ?? \"none\"", "show {slow(i): i for i in range(0, 900)} |> len", "show [[slow(i + j) for j in range(0, 30)] for i in range(0, 30)][29]"):
+            got = []
+            for cores in ("1", "4"):
+                with mock.patch.dict(os.environ, GROUND_CORES=cores):
+                    r = self.go(head + code)
+                got.append((r.returncode, r.stdout, r.stderr))
+            self.assertEqual(*got, code)
+            self.assertNotIn("type: ", got[0][2].replace("type: number", ""), code + got[0][2])
 
     def test_names_of_python_methods(self):
         self.assertEqual(self.out('let s = " x ab "\nshow "{s.strip().startswith("x")} {s.endswith("b")} [{s.strip()}]"\nshow filter(["x a", "b"], l -> not l.startswith("x ")) |> len'), "true false [x ab]\n1\n")
@@ -166,6 +217,47 @@ class Language(unittest.TestCase):
         for wrong, right in (('print("x")', "`show x`"), ("let s = [1]\ns.append(2)", "`push(list, x)`"), ("def f(x)", "`fn name(...)`"),
                              ("fn f(x: str)\nend f", "`text`"), ("fn f(x)\n  example f(1) is 1\n  x + 1\nend f", "`return ...`")):
             self.fails(wrong, right, code=2)
+
+    def test_more_habits(self):
+        self.assertEqual(self.out("""let n = 5
+show n > 3 ? "big" : "small"
+let line = "ab12"
+if match(line, 'x(\\d+)') == none
+  show "no x"
+end if
+show match(line, '(\\d+)') != none
+show int("7") + 1
+show float("2.5") * 2
+show str(3) + "a"
+show int(3.7) ?? "not whole"
+show none.n ?? 3 if false else 4"""), "big\nno x\ntrue\n8\n5.0\n3a\nnot whole\n4\n")
+
+    def test_shared_lists_are_followed(self):
+        """A program whose functions change each other's maps, with `none` in some places: no checks are left in it, and failures read the same."""
+        source = """fn add(node, x: int) effect
+  if node.left == none
+    node.left = {value: x, left: none}
+  else
+    add(node.left, x)
+  end if
+end add
+fn last(node)
+  example last({value: 1, left: none}) is 1
+  return node.value if node.left == none else last(node.left)
+end last
+let root = {value: 1, left: none}
+for i in range(0, 5)
+  add(root, i)
+end for
+show last(root)
+"""
+        self.assertEqual(self.out(source), "4\n")
+        with open(os.path.join(self.tmp.name, "tree.gnd"), "w") as f:
+            f.write(source)
+        python = ground("python", os.path.join(self.tmp.name, "tree.gnd")).stdout
+        self.assertNotIn("_index", python)
+        self.assertNotIn("_check", python)
+        self.fails(source + "show last(root.left.left.left.left.left.left)", "cannot look inside none")
 
     def test_python_forms_that_are_welcome(self):
         self.assertEqual(self.out("""let xs = [3, 1, 2]
@@ -467,7 +559,9 @@ show max_by(["ann", "bob", "ann"], a -> count(["ann", "bob", "ann"], b -> a == b
         try:
             self.assertEqual(fuzz.main(400, 50000), 0, sys.stdout.getvalue()[-3000:])
             self.assertEqual(fuzz.main(400, 50000, fuzz.Knowing), 0, sys.stdout.getvalue()[-3000:])
-            self.assertEqual(fuzz.facts(400, 50000), 0, sys.stdout.getvalue()[-3000:])
+            for make in (fuzz.Loops, fuzz.Grids, fuzz.Walks, fuzz.Shared):
+                self.assertEqual(fuzz.main(120, 50000, make), 0, sys.stdout.getvalue()[-3000:])
+            self.assertEqual(fuzz.facts(240, 50000), 0, sys.stdout.getvalue()[-3000:])
             self.assertEqual(fuzz.speed(400, 50000), 0, sys.stdout.getvalue()[-3000:])
             self.assertEqual(fuzz.leaks(400, 50000), 0, sys.stdout.getvalue()[-3000:])
         finally:

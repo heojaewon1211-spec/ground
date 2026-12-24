@@ -1,0 +1,16 @@
+fn serve(n: int)
+  example serve(2) is 2
+  let waiting = [{id: i, left: i % 5 + 1, served: 0} for i in range(0, n)]
+  var clock = 0
+  var at = 0
+  while at < len(waiting) upto n * 20
+    let who = waiting[at]
+    clock += 1
+    if who.left > 1
+      push(waiting, {id: who.id, left: who.left - 1, served: clock})
+    end if
+    at += 1
+  end while
+  return max(map(waiting, w -> w.served))
+end serve
+show "last: {serve(60000)}"

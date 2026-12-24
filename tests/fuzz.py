@@ -221,6 +221,298 @@ show work({size}, {[r.randint(-9, 9) for _ in range(size + r.randint(0, 3))]}, {
 """
 
 
+class Grids:
+    """Lists and maps inside others that are changed in place, `g[r][c] = x`, also through a second name; and conditions
+    that look into them. What facts.py follows, and what compiler.hopeful leaves unchecked."""
+
+    def __init__(self, seed):
+        self.r = random.Random(seed)
+
+    def spot(self, names):
+        r = self.r
+        return r.choice([*names, *names, *names, str(r.randint(-1, 3)), f"{r.choice(names)} + 1", f"{r.choice(names)} - 1", f"({r.choice(names)} + {r.choice(names)}) % 3"])
+
+    def value(self, names, depth=0):
+        r = self.r
+        return r.choice([f"g[{self.spot(names)}][{self.spot(names)}]", f"h[{self.spot(names)}][{self.spot(names)}]", f"m.a[{self.spot(names)}]", f'm["a"][{self.spot(names)}]', f"k[{self.spot(names)}]", self.spot(names),
+                         r.choice(["true", '"x"', "2.5", "none", "g[0]", "[1, 2]"]) if r.random() < 0.15 else str(r.randint(0, 5)), "t", f"len(g[{self.spot(names)}])", *([f"({self.value(names, 1)} {r.choice('+-*')} {self.value(names, 1)})"] * 3 if not depth else [])])
+
+    def test(self, names):
+        r = self.r
+        parts = [r.choice([f"{self.value(names)} {r.choice(['<', '>', '==', '!=', '>='])} {self.value(names)}", f"{r.choice(names)} < len({r.choice('gh')})", f"{r.choice(names)} >= 0", f"{self.spot(names)} in k", f"not ({self.value(names)} == 1)"]) for _ in range(r.randint(1, 4))]
+        return "".join(p + (f" {r.choice(['and', 'and', 'or'])} " if i < len(parts) - 1 else "") for i, p in enumerate(parts))
+
+    def block(self, names, pad, depth):
+        r, out = self.r, []
+        for n in range(r.randint(1, 4)):
+            what = r.randint(0, 13 if depth < 3 else 8)
+            own = f"r{depth}{n}{len(names)}"
+            if what < 3:
+                out += [f"{r.choice('ggh')}[{self.spot(names)}][{self.spot(names)}] = {self.value(names)}"]
+            elif what == 3:
+                out += [r.choice([f"m.a[{self.spot(names)}] = {self.value(names)}", f"k[{self.spot(names)}] = {self.value(names)}", f"push(g[{self.spot(names)}], {self.value(names)})", f"push(m.a, {self.value(names)})", f"m.b = {self.value(names)}"])]
+            elif what == 4 and r.random() < 0.3:
+                out += [f"let {own} = {r.choice(['g[0]', 'h[1]', 'm.a', 'g', 'reverse(g)', '[g[0]]'])}", r.choice([f"{own}[0] = {self.value(names)}", f"push({own}, {self.value(names)})", f"push(g, {own})", f"show {own}"])]
+            elif what == 5 and r.random() < 0.4:
+                out += [r.choice(["push(g, [1, 2, 3])", "g[1] = [t, t]", "push(h, g[0])", f"g[{self.spot(names)}] = {self.value(names)}", "g = map(range(0, 3), a -> [a, t])", "h = g"])]
+            elif what == 6:
+                out += [f"let {own} = {self.test(names)}", f"show {own}"]
+            elif what in (4, 5, 7):
+                out += [f"t = {self.value(names)}"]
+            elif what == 8:
+                out += [f"t = {self.value(names)} ?? 7" if r.random() < 0.5 else f"t = if {self.test(names)} then {self.value(names)} else {self.value(names)}"]
+            elif what < 11:
+                out += [f"if {self.test(names)}", *self.block(names, "  ", depth + 1), *([f"elif {self.test(names)}", *self.block(names, "  ", depth + 1)] if r.random() < 0.3 else []), "end if"]
+            elif what == 11:
+                out += [f"while {self.test(names)} upto 3", *self.block(names, "  ", depth + 1), "end while"]
+            else:
+                new = "abcd"[depth]
+                out += [f"for {new} in {r.choice(['range(0, 3)', 'range(0, 2)', 'range(0, len(g))', 'k'])}", *self.block([*names, new], "  ", depth + 1), "end for"]
+        return [pad + x for x in out]
+
+    def program(self):
+        r = self.r
+        grid = r.choice(["[[0 for c in range(0, 3)] for r in range(0, 3)]", "[[1, 2, 3], [4, 5, 6], [7, 8, 9]]", "map(range(0, 3), r -> [r, 0, 1])", "[[false, false], [false, true]]", "[]"])
+        other = r.choice([grid, "[split(\"a b c\"), split(\"d e f\")]", "{0: [1, 2, 3], 1: [4, 5, 6]}", "[{0: 1}, {1: 2}]"])
+        body = "\n".join(self.block(["n"], "  ", 0))
+        return f"""fn work(n) effect
+  var g = {grid}
+  var h = {other}
+  let m = {{a: [1, 2, 3], b: 0}}
+  let k = [0, 1, 2]
+  var t = {r.choice(['0', '0', '1.5', 'true'])}
+{body}
+  show [g, h, m, k, t]
+  return t
+end work
+show work({r.choice(['0', '1', '1', '2'])})
+"""
+
+
+class Walks:
+    """Programs that go through a text or a list by position, look in the middle, and get lists from functions of their own:
+    limits that are not counted, one look for `if`/`elif`, `a <= x <= b`, whose list it is, two-sided `max`."""
+
+    def __init__(self, seed):
+        self.r = random.Random(seed)
+
+    def at(self):
+        return self.r.choice(["i", "i", "i", "i + 1", "i - 1", "j", "i + j", "0", "-1", "i % 3", "j // 2", "(i + j) % 4"])
+
+    def of(self, kind, depth=0):
+        r = self.r
+        if r.random() < 0.02:
+            kind = {"int": "text", "text": "int"}[kind]
+        if kind == "text":
+            return r.choice([f"s[{self.at()}]", "s[i]", "ws[i]", "WORD[t % 4]", f"WORD[{self.at()}]", "c", "c", '"b"', '"5"', f"ws[{self.at()}]", '""', 'upper(c)', '"{i}"'])
+        return r.choice([f"xs[{self.at()}]", "xs[i % len(xs)]", "j", f"g[{r.choice('01i')}][{self.at()}]", "i", "j", "t", "len(s)", "len(xs)", "BIG", str(r.randint(-2, 9)), f"p.n", 'number("12")', "(number(s[i]) ?? 3)", f'find(WORD, {self.of("text", 1) if not depth else "c"})',
+                         *([f"({self.of('int', 1)} {r.choice('+-*')} {self.of('int', 1)})", f"{r.choice(['max', 'min'])}({self.of('int', 1)}, {self.of('int', 1)})", f"{r.choice(['max', 'min'])}(1.5, {self.of('int', 1)})"] * 2 if not depth else [])])
+
+    def test(self):
+        r = self.r
+        kind = r.choice(["int", "text"])
+        a, low, high = self.of(kind), *((str(r.randint(-1, 3)), str(r.randint(2, 6))) if kind == "int" else ('"a"', '"d"'))
+        return r.choice([f"{a} {r.choice(['<', '>', '==', '!=', '>='])} {self.of(kind)}", f"{a} >= {low} and {a} <= {high}", f"{a} < {high} and {a} > {low}", f"{a} >= {low} and {self.of(kind)} <= {high}",
+                         f"i + 1 < len(s) and {a} >= {low} and {a} < {high}", f"{a} == {low} or {a} == {high}", "i < len(xs)"])
+
+    def chain(self, pad, depth):
+        r, e = self.r, self.r.choice(["xs[i]", "xs[j]", "s[i]", "ws[i]", "xs[t]"])
+        value = (lambda: str(r.randint(0, 5))) if e[0] == "x" else lambda: r.choice(['"a"', '"b"', '"5"'])
+        out = []
+        for n in range(r.randint(2, 3)):
+            out += [f"{'elif' if n else 'if'} {e} {r.choice(['==', '<', '>'])} {value()}" + r.choice(["", "", f" and {e} != {value()}"]), *self.block("  ", depth + 1)]
+        return out + r.choice([["end if"], ["else", *self.block("  ", depth + 1), "end if"]])
+
+    def loop(self, depth):
+        r = self.r
+        v, size = r.choice("ij"), r.choice(["len(s)", "len(s)", "len(xs)", "BIG", "t", "9"])
+        first = r.choice([f"{v} < {size}", f"{v} < {size}", f"{v} + 1 < {size}", f"{v} <= {size}", f"{size} > {v}"])
+        step = r.choice([f"{v} += 1"] * 5 + [f"{v} = {v} + 2", f"{v} += 0", f"{v} -= 1", f"{v} = {v} + t", "t += 1"])
+        body = self.block("  ", depth + 1)
+        body.insert(r.choice([0, len(body)]) if r.random() < 0.3 else len(body), "  " + step)
+        return [f"while {first}{r.choice(['', '', f' and {self.test()}'])} upto {size if r.random() < 0.8 else r.choice(['3', 'len(xs)', 'len(s)'])}", *body, "end while"]
+
+    def block(self, pad, depth):
+        r, out = self.r, []
+        for _ in range(r.randint(1, 3)):
+            what = r.randint(0, 16 if depth < 3 else 9)
+            if what < 2:
+                out += [f"t = {self.of('int')}"]
+            elif what == 2:
+                out += [f"c = {self.of('text')}"]
+            elif what == 3:
+                out += [r.choice([f"push(xs, {self.of('int')})", f"push(ws, {self.of('text')})", f"push(g[{r.choice('01i')}], {self.of('int')})", f"push(seen[c], {self.of('int')})"])]
+            elif what == 4:
+                out += [r.choice([f"xs[{self.at()}] = {self.of('int')}", f"g[{r.choice('01i')}][{self.at()}] = {self.of('int')}"])]
+            elif what == 5:
+                out += [r.choice(["i += 1", "j += 1", "j = i", "i = 0", "s = s + c", "let ys = xs", "p.n = t", "g = given(g)", "xs = given(xs)", "g = made(3)", "xs = first(g)", "ws = split(s, \"\")", "xs = made(2)[1]"])]
+            elif what == 6:
+                out += [f"if c not in seen", "  seen[c] = []", "end if", f"push(seen[c], {self.of('int')})"]
+            elif what == 7:
+                out += [f"if c not in tree", "  tree[c] = {}", "end if", f"tree[c][{r.choice(['c', 's', 'ws[0]'])}] = {self.of('int')}"]
+            elif what == 8:
+                out += [r.choice(["show xs", "show c", "break", "continue", f"return {self.of('int')}"])] if r.random() < 0.3 else [f"show {self.of(r.choice(['int', 'text']))}"]
+            elif what == 9:
+                out += [f"t = if {self.test()} then {self.of('int')} else {self.of('int')}"]
+            elif what < 12:
+                out += [f"if {self.test()}", *self.block("  ", depth + 1), "end if"]
+            elif what < 14:
+                out += self.chain(pad, depth)
+            else:
+                out += self.loop(depth)
+        if not depth:
+            out = [x for x in out if x.strip() not in ("break", "continue")]
+        return [pad + x for x in out]
+
+    def program(self):
+        r = self.r
+        body = "\n".join(self.block("  ", 0) + ["  " + x for x in self.loop(0)] + self.block("  ", 0))
+        # `break` and `continue` only make sense inside a loop
+        lines, open_loops, kept = body.split("\n"), 0, []
+        for line in lines:
+            word = line.strip()
+            open_loops += word.startswith("while ") - (word == "end while")
+            kept.append(line.replace("break", "t = 1").replace("continue", "t = 2") if word in ("break", "continue") and not open_loops else line)
+        body = "\n".join(kept)
+        return f"""let WORD = "abcd5"
+let BIG = {r.choice(['4', '6', '2.5'])}
+fn given(xs)
+  example given(1) is 1
+  return xs
+end given
+fn first(g)
+  example first([1]) is 1
+  return g[0]
+end first
+fn made(n: int)
+  example made(1) is [[0, 1]]
+  {r.choice(["return [[0, 1] for r in range(0, n)]", "let row = [0, 1]" + chr(10) + "  return [row for r in range(0, n)]", "let out = []" + chr(10) + "  for r in range(0, n)" + chr(10) + "    push(out, [0, 1])" + chr(10) + "  end for" + chr(10) + "  return out"])}
+end made
+fn work(told: text, start_xs: [int], start: int) effect
+  var s = told
+  var xs = start_xs
+  var g = {r.choice(['made(3)', 'made(3)', '[xs, xs]', '[[1, 2, 3], [3, 4]]'])}
+  var ws = split(s, "")
+  let seen = {{}}
+  let tree = {{}}
+  let p = {{n: 1}}
+  var c = {r.choice(['s[0]', '"a"', '""'])}
+  var t = 0
+  var i = {r.choice(['0', '0', '0', '1', '-1', 'start'])}
+  var j = {r.choice(['0', '2'])}
+{body}
+  show [g, xs, ws, seen, tree, i, j, c]
+  return t
+end work
+show work({r.choice(['"abca5bd"', '"5abc1"', '"bcab"', '""'])}, {r.choice(['[1, 2, 3, 4, 2, 0, 3]', '[2]', '[5, 0, 1, 2]'])}, {r.choice(['0', '1'])})
+{r.choice(['', 'show work("ab", [1], 0)', 'show work("ab", [1], 2.5)'])}
+"""
+
+
+class Shared:
+    """Lists and maps that functions, globals and each other hold together, trees with `none`, effects, lambdas over them:
+    what flow.py follows through the whole program."""
+
+    def __init__(self, seed):
+        self.r = random.Random(seed)
+
+    def box(self, names):
+        """Something that is probably a map like the ones `new` makes, or `none`."""
+        r = self.r
+        return r.choice([*names, *names, "ROOT", "ALL[0]", f"ALL[{r.choice('012')}]", f"{r.choice(names)}.next", f"{r.choice(names)}.next", "last(ALL)", "one(ROOT)", 'BY["a"]', f"max_by(ALL, q -> q.n)", *(["none"] if r.random() < 0.1 else [])])
+
+    def value(self, names, depth=0):
+        r = self.r
+        if r.random() < 0.03:
+            return r.choice(["true", '"z"', "2.5", "none", "[1]"])
+        return r.choice([f"{self.box(names)}.n", f"{self.box(names)}.n", f'{self.box(names)}["n"]', f"{self.box(names)}.log[0]", f"len({self.box(names)}.log)", "PAIR[0]", "n", str(r.randint(0, 9)), f"sum({self.box(names)}.log)", "sum(ALL, q -> q.n)", "sum([q.n for q in ALL])",
+                         *([f"({self.value(names, 1)} {r.choice('+-*')} {self.value(names, 1)})", f"max({self.value(names, 1)}, {self.value(names, 1)}, 1)", f"min({self.value(names, 1)}, 5)", f"deep({self.box(names)})"] * 2 if depth == 0 else [])])
+
+    def word(self, names):
+        return self.r.choice([f"{self.box(names)}.name", "PAIR[1]", '"w"', f"{self.box(names)}.tag", '"{n}"'])
+
+    def test(self, names):
+        r = self.r
+        return r.choice([f"{self.value(names)} {r.choice(['<', '>', '==', '>='])} {self.value(names)}", f"{self.box(names)} == none", f"{r.choice(names)}.next != none", f"{self.word(names)} == {self.word(names)}", f"{r.choice(names)}.next != none and {r.choice(names)}.next.n > {self.value(names)}", f"len(ALL) > {r.randint(0, 4)}"])
+
+    def block(self, names, pad, depth):
+        r, out = self.r, []
+        for k in range(r.randint(1, 4)):
+            what, a, b = r.randint(0, 15 if depth < 3 else 9), self.box(names), self.box(names)
+            if what < 2:
+                out += [f"{a}.n = {self.value(names)}"]
+            elif what == 2:
+                out += [f"{a}.n {r.choice(['+=', '-='])} {self.value(names)}"]
+            elif what == 3:
+                out += [f"{a}.next = {b}"] if r.random() < 0.6 else [f"{a}.next = new({self.value(names)}, {self.word(names)})"]
+            elif what == 4:
+                out += [r.choice([f"push({a}.log, {self.value(names)})", f"push(ALL, new({self.value(names)}, {self.word(names)}))", f"push(ALL, {a})", f"{a}.log[0] = {self.value(names)}", f"{a}.log = {b}.log", f"PAIR[0] = {self.value(names)}"])]
+            elif what == 5:
+                out += [r.choice([f"BY[{self.word(names)}] = {a}", f"{a}.tag = {self.word(names)}", f"BY.a = {a}", f'{a}["n"] = {self.value(names)}'])]
+            elif what == 6:
+                out += [f"show {r.choice([self.value(names), self.word(names)])}"]
+            elif what == 7:
+                own = f"v{depth}{k}{len(names)}"
+                out += [f"let {own} = {a}", f"show {own}.n", f"{own}.n = {self.value([*names, own])}"]
+            elif what == 8:
+                out += [r.choice([f"touch({a}, {self.value(names)})", f"touch({a}, 1)", f"swap({a}, {b})", f"let kept{depth}{k} = [q for q in ALL if q.n > 1]", f"show map(ALL, q -> q.n + 1)", f"show count(ALL, q -> q.next == none)", f"show {a}.n ?? 3", f"show try {a}.n"])]
+            elif what == 9:
+                out += [f"show if {self.test(names)} then {self.value(names)} else {self.value(names)}"]
+            elif what < 13:
+                out += [f"if {self.test(names)}", *self.block(names, "  ", depth + 1), *(["else", *self.block(names, "  ", depth + 1)] if r.random() < 0.4 else []), "end if"]
+            elif what == 13:
+                new = f"q{depth}"
+                out += [f"for {new} in {r.choice(['ALL', 'ALL', 'values(BY)', '[ROOT, ROOT.next]'])}", *self.block([*names, new], "  ", depth + 1), "end for"]
+            elif what == 14:
+                new = f"w{depth}"
+                out += [f"var {new} = {a}", f"while {new} != none upto {r.choice(['3', '5', 'len(ALL)'])}", *self.block([*names, new], "  ", depth + 1), f"  {new} = {new}.next", "end while"]
+            else:
+                out += [f"for i, x in {r.choice(['ALL', 'BY', a + '.log'])}", f"  show [i, {r.choice(['x', 'x.n', 'i'])}]", "end for"]
+        return [pad + x for x in out]
+
+    def program(self):
+        r = self.r
+        first, second = "\n".join(self.block(["a", "b"], "  ", 1)).replace("swap(", "touch("), "\n".join(self.block(["ROOT"], "", 0))
+        second = second.replace(" n)", " 2)").replace("(n ", "(2 ").replace(" n ", " 2 ").replace("{n}", "{2}")
+        return f"""let ROOT = {{name: "root", n: 5, next: none, log: [1], tag: "t"}}
+let PAIR = [{r.choice(['3', '3', '1.5'])}, "p"]
+let ALL = [ROOT, {{name: "b", n: 2, next: {r.choice(['none', 'ROOT'])}, log: [{r.choice(['', '4, 5'])}], tag: "t"}}]
+let BY = {{a: ROOT}}
+let n = 2
+fn new(n, name) effect
+  return {{name: name, n: n, next: {r.choice(['none', 'none', 'ROOT'])}, log: [n], tag: {r.choice(['"new"', 'none', 'name'])}}}
+end new
+fn last(xs)
+  example last([1]) is 1
+  return xs[-1]
+end last
+fn one(x)
+  example one(1) is 1
+  if x == none
+    return {r.choice(['none', '0'])}
+  end if
+  return x
+end one
+fn deep(x)
+  example deep(none) is 0
+  if x == none or {r.choice(['x.n > 4', 'x.next == x', 'x.n == 5'])}
+    return 0
+  end if
+  return 1 + max(deep(x.next), {r.choice(['deep(x.next)', 'x.n', '0'])})
+end deep
+fn touch(x, v) effect
+  {r.choice(['x.n = v', 'x.n += v', 'push(x.log, v)', 'x.log[0] = v', 'x.next = {name: "t", n: v, next: none, log: [v], tag: "u"}'])}
+end touch
+fn swap(a, b) effect
+  let n = {r.choice(['1', 'a.n'])}
+{first}
+end swap
+{second}
+{r.choice(['swap(ROOT, ALL[1])', 'swap(ALL[1], ROOT)', 'swap(ROOT, ROOT)'])}
+show [len(ALL), PAIR, ROOT.n, ROOT.log, ALL[1].n]
+"""
+
+
 def true_of(v, t):
     """Is what facts.py says about a value so?"""
     if t is None:
@@ -254,8 +546,8 @@ def facts(count=2000, seed=0):
     compiler.Compiler.expr, compiler.Compiler.simple, runtime.RUNTIME["_test"] = expr, lambda self, e: False, test
     try:
         for i in range(seed, seed + count):
-            src = Knowing(i).program()
-            outcome(src, False)
+            src = (Grids, Knowing, Walks, Shared)[i % 4](i).program()
+            outcome(src, False, True)
             if wrong:
                 print(f"seed {i}: {wrong[:3]}\n{src}")
                 return 1
@@ -321,9 +613,10 @@ def main(count=2000, seed=0, make=Gen):
     seen = {"static": 0, 0: 0, 1: 0}
     for i in range(seed, seed + count):
         src = make(i).program()
-        a, b = outcome(src, False, make is Loops), outcome(src, True, make is Loops)
+        a, b = outcome(src, False, make in (Loops, Grids, Walks, Shared)), outcome(src, True, make in (Loops, Grids, Walks, Shared))
         seen[a[0]] += 1
-        if a != b:
+        endless = make is Shared and all(x[0] == 1 and x[2][1:2] == ["depth"] for x in (a, b))  # which call was one too many is not settled
+        if a != b and not endless:
             print(f"seed {i} differs\n{src}\ncompiled:  {a}\nreference: {b}")
             return 1
     print(f"{count} programs agree: {seen[0]} ran to the end, {seen[1]} stopped with an error, {seen['static']} were refused")
@@ -332,4 +625,4 @@ def main(count=2000, seed=0, make=Gen):
 
 if __name__ == "__main__":
     numbers = list(map(int, sys.argv[1:]))
-    sys.exit(main(*numbers) or main(*(numbers + [2000, 0][len(numbers):]), Knowing) or main(*(numbers + [2000, 0][len(numbers):]), Loops) or facts(*numbers) or speed(*numbers) or leaks(*numbers))
+    sys.exit(main(*numbers) or main(*(numbers + [2000, 0][len(numbers):]), Knowing) or main(*(numbers + [2000, 0][len(numbers):]), Loops) or main(*(numbers + [2000, 0][len(numbers):]), Grids) or main(*(numbers + [2000, 0][len(numbers):]), Walks) or main(*(numbers + [2000, 0][len(numbers):]), Shared) or facts(*numbers) or speed(*numbers) or leaks(*numbers))

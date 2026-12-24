@@ -1,0 +1,19 @@
+let letters = "abcdefghijklmnopqrstuvwxyz"
+fn shifted(line, by: int)
+  example shifted("abz", 1) is "bca"
+  var out = ""
+  for ch in split(line, "")
+    let at = find(letters, ch)
+    if at >= 0
+      out += letters[(at + by) % 26]
+    else
+      out += ch
+    end if
+  end for
+  return out
+end shifted
+var line = "the quick brown fox jumps over the lazy dog, again and again"
+for i in range(0, 6000)
+  line = shifted(line, i % 25 + 1)
+end for
+show line

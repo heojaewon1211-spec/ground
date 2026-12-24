@@ -1,0 +1,22 @@
+fn wrap(s: text, width: int)
+  example wrap("a b c", 3) is ["a b", "c"]
+  let out = []
+  var line = ""
+  for word in split(s)
+    if line == ""
+      line = word
+    elif len(line) + 1 + len(word) <= width
+      line = line + " " + word
+    else
+      push(out, line)
+      line = word
+    end if
+  end for
+  if line != ""
+    push(out, line)
+  end if
+  return out
+end wrap
+let words = join(["word{i % 100}" for i in range(0, 60000)], " ")
+let rows = wrap(words, 60)
+show "{len(rows)} lines, longest {max([len(r) for r in rows])}"

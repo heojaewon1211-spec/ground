@@ -1,0 +1,22 @@
+let prices = {apple: 1.2, pear: 0.8, milk: 2.5, bread: 3.1}
+let lines_in = ["{["ann", "bob", "cid"][i % 3]},{["apple", "pear", "milk", "bread"][i % 4]},{i % 6 + 1}" for i in range(0, 50000)]
+let carts = {}
+for line in lines_in
+  let parts = split(line, ",")
+  let who = parts[0]
+  let item = parts[1]
+  let n = number(parts[2])
+  if who not in carts
+    carts[who] = {total: 0, items: {}}
+  end if
+  let cart = carts[who]
+  cart.total += prices[item] * n
+  if item not in cart.items
+    cart.items[item] = 0
+  end if
+  cart.items[item] += n
+end for
+for who, cart in carts
+  let best = sort(keys(cart.items), k -> -cart.items[k])[0]
+  show "{who} {round(cart.total, 2)} {best} {cart.items[best]}"
+end for

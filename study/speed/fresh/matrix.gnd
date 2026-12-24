@@ -1,0 +1,24 @@
+fn zeros(n: int)
+  example zeros(1) is [[0]]
+  return [[0 for c in range(0, n)] for r in range(0, n)]
+end zeros
+fn times(a, b)
+  example times([[2]], [[3]]) is [[6]]
+  let n = len(a)
+  let out = zeros(n)
+  for i in range(0, n)
+    for j in range(0, n)
+      var s = 0
+      for k in range(0, n)
+        s += a[i][k] * b[k][j]
+      end for
+      out[i][j] = s % 1000
+    end for
+  end for
+  return out
+end times
+var m = [[(i * j) % 10 for j in range(0, 40)] for i in range(0, 40)]
+for i in range(0, 12)
+  m = times(m, m)
+end for
+show "corner: {m[3][5]}"

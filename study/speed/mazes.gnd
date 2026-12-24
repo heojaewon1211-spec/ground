@@ -1,0 +1,45 @@
+fn maze(n: int, seed: int)
+  example len(maze(5, 1)) is 5
+  var x = seed
+  let grid = [[true for c in range(0, n)] for r in range(0, n)]
+  for r in range(0, n)
+    for c in range(0, n)
+      x = (x * 1103515245 + 12345) % 2147483648
+      grid[r][c] = x // 65536 % 10 > 2 or r + c < 2 or r + c > 2 * n - 4
+    end for
+  end for
+  return grid
+end maze
+
+fn shortest(n: int, seed: int)
+  example shortest(2, 1) is 2
+  let open = maze(n, seed)
+  let seen = [[false for c in range(0, n)] for r in range(0, n)]
+  seen[0][0] = true
+  var edge = [[0, 0]]
+  var steps = 0
+  while len(edge) > 0 upto n * n
+    let next = []
+    for here in edge
+      let r = here[0]
+      let c = here[1]
+      if r == n - 1 and c == n - 1
+        return steps
+      end if
+      for there in [[r + 1, c], [r, c + 1], [r - 1, c], [r, c - 1]]
+        let a = there[0]
+        let b = there[1]
+        if a >= 0 and a < n and b >= 0 and b < n and open[a][b] and not seen[a][b]
+          seen[a][b] = true
+          push(next, there)
+        end if
+      end for
+    end for
+    edge = next
+    steps += 1
+  end while
+  return 0
+end shortest
+
+let paths = [shortest(60, i) for i in range(0, 200)]
+show "solved: {count(paths, p -> p > 0)}, longest: {max(paths)}"

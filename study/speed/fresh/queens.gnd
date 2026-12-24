@@ -1,0 +1,23 @@
+fn safe(cols, row: int, col: int)
+  example safe([], 0, 0) is true
+  for r in range(0, row)
+    if cols[r] == col or cols[r] - r == col - row or cols[r] + r == col + row
+      return false
+    end if
+  end for
+  return true
+end safe
+fn queens(n: int, row: int, cols)
+  example queens(4, 0, []) is 2
+  if row == n
+    return 1
+  end if
+  var found = 0
+  for col in range(0, n)
+    if safe(cols, row, col)
+      found += queens(n, row + 1, cols + [col])
+    end if
+  end for
+  return found
+end queens
+show "queens: {queens(7, 0, [])}"

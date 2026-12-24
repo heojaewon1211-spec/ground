@@ -33,20 +33,24 @@ def once(cmd):
 
 os.chdir(HERE)
 data()
+FRESH = ["life", "sack", "stock", "cipher", "queue", "calc", "search", "matrix", "people", "primes", "walk", "edit", "queens", "bank", "roman", "pal", "tree", "heap", "wrap", "gcd", "cart", "robot", "rle"]
+won = []
 print(f"{'':7}{'Python':>9}{'Ground':>9}{'first run':>11}   (ms)")
-for name in ("hello", "loop", "fib", "words", "table", "json", "sieve", "log", "text", "sort", "grid", "bubble", "maze", "orbit", "prose", "report", "collatz"):
+for name in ("hello", "loop", "fib", "words", "table", "json", "sieve", "log", "text", "sort", "grid", "bubble", "maze", "orbit", "prose", "report", "collatz", "mazes", *("fresh/" + n for n in FRESH)):
     py = [sys.executable, name + ("_.py" if name == "json" else ".py")]
     os.environ["GROUND_CACHE"] = "off"
     first = min(once(G + [name + ".gnd"])[0] for _ in range(3))
     del os.environ["GROUND_CACHE"]
     once(G + [name + ".gnd"])
     a, b = [], []
-    for _ in range(30 if name == "hello" else 12):
+    for _ in range(30 if name == "hello" else 7 if "/" in name else 12):
         a.append(once(py))
         b.append(once(G + [name + ".gnd"]))
     if a[0][1] != b[0][1]:
         sys.exit(f"{name}: different output\n{a[0][1]}\n{b[0][1]}")
     x, y = min(a)[0], min(b)[0]
-    print(f"{name:7}{x:9.1f}{y:9.1f}{first:11.1f}   {'Ground' if y < x else 'Python'} faster, {max(x, y) / min(x, y):.2f}x")
+    won.append(y < x)
+    print(f"{name.split('/')[-1]:7}{x:9.1f}{y:9.1f}{first:11.1f}   {'Ground' if y < x else 'Python'} faster, {max(x, y) / min(x, y):.2f}x")
+print(f"Ground was faster in {sum(won)} of {len(won)}")
 for name in ("big.csv", "big.json", "big.log"):
     os.unlink(name)

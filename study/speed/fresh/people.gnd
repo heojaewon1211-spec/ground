@@ -1,0 +1,13 @@
+let people = [{name: "p{i}", age: i * 7 % 90, team: "t{i % 12}"} for i in range(0, 60000)]
+let teams = {}
+for p in people
+  if p.team not in teams
+    teams[p.team] = []
+  end if
+  push(teams[p.team], p)
+end for
+for team in sort(keys(teams))
+  let grown = [p for p in teams[team] if p.age >= 18]
+  let oldest = sort(grown, p -> -p.age)[0:3]
+  show "{team} {len(grown)} {join([p.name for p in oldest], ", ")} {round(sum(grown, p -> p.age) / len(grown), 2)}"
+end for
