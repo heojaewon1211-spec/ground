@@ -60,7 +60,9 @@ page('range','값의 범위: `number 0..100`','숫자가 있어야 할 범위를
 page('as','읽으면서 확인하기: `as`','값을 정한 종류로 바꾸면서 확인합니다. 맞지 않으면 멈춥니다.','파일, 명령, 사용자에게서 온 값은 글자이거나 엉뚱할 수 있습니다. `as`는 글자를 숫자로 바꾸고 범위까지 한 번에 봅니다. 종류는 `text` `number` `int`(정수) `bool` `date` `time`과 `"예" | "아니오"`처럼 정해진 글자를 쓸 수 있습니다.',
 ('기본 사용','show ("25" as number 0..100) * 2\nshow "2026-12-31" as date\nshow ["1", "2"] as [int]\nshow "red" as "red" | "blue"','run'),
 ('맞지 않으면 어디가 왜 틀렸는지 말하고 멈춥니다.','show ["3", "7", "x"] as [int]','run'),
-('`??`와 `try`로 다룰 수 있습니다.','show ("250" as number 0..100) ?? "범위 밖"','run'))
+('`??`와 `try`로 다룰 수 있습니다.','show ("250" as number 0..100) ?? "범위 밖"','run'),
+('글자의 모양도 적을 수 있습니다. 글자 전체가 정규식에 맞아야 합니다.','show ["a@x.org", "error 500"] as [text \'\\S+@\\S+\']','run'),
+('`let` 줄 끝에 `where`를 붙이면 값 전체가 지킬 규칙이 됩니다.','let shares = {쌀: 45, 콩: 30, 밀: 75} as {*: number 0..100} where sum(values(shares)) == 100\nshow keys(shares)','run'))
 page('shape','자료의 모양: `shape`','표나 JSON에 어떤 칸이 있고 각 칸에 무엇이 들어가는지 한 줄로 적습니다.','자료가 바뀌거나 망가졌을 때 조용히 틀린 답을 내는 일을 막습니다. 이름은 대문자로 시작하고, 없어도 되는 칸은 `?`를 붙입니다.',
 ('CSV 읽기','shape Row = {name: text, hours: number 0..80, memo: text?}\n\nlet rows = read_csv("hours.csv") as [Row]\nshow sum(map(rows, r -> r.hours))','run'),
 ('값이 이상하면 몇 번째 자료의 어느 칸인지 알려줍니다.','shape Row = {name: text, hours: number 0..80}\n\nlet rows = csv_parse("name,hours\\n민수,8\\n지우,-20\\n") as [Row]\nshow sum(map(rows, r -> r.hours))','run'),
@@ -132,8 +134,13 @@ page('python','Python 부르기: `python`','Python에 있는 함수를 그대로
 ('기본 사용','show python("math.sqrt")(16)\nshow python("statistics.mean")([1, 2, 6])','run --allow-python=statistics'))
 page('other-words','다른 언어의 말을 썼을 때','`print`, `append`, `null`처럼 다른 언어에서 쓰는 말을 쓰면, Ground에서는 어떻게 적는지 알려줍니다.','AI가 틀려도 한 번에 고칠 수 있게 하려는 기능입니다. 문제는 처음 하나만이 아니라 모두 보여줍니다.',
 ('한꺼번에 알려줍니다.','let xs = [1]\nxs.append(2)\nprint(xs)\nshow null','run'))
-page('as-python','Python처럼 써도 되는 것','`[식 for x in 리스트 if 조건]`, `a if c else b`, `True`, `False`, `None`, `f"..."`는 Python에서처럼 써도 됩니다.','AI가 Python 버릇대로 써도 한 번에 돌아가게 하려는 것입니다. `[...]` 안의 `for`에는 이름을 하나만 쓸 수 있습니다.',
-('기본 사용','let xs = [3, 1, 2]\nshow [x * 2 for x in xs if x > 1]\nshow "많음" if len(xs) > 2 else "적음"','run'))
+page('as-python','Python처럼 써도 되는 것','`[식 for x in 리스트 if 조건]`, `a if c else b`, `True`, `False`, `None`, `f"..."`, `s.startswith(p)`, `s.endswith(p)`, `s.strip()`은 Python에서처럼 써도 됩니다.','AI가 Python 버릇대로 써도 한 번에 돌아가게 하려는 것입니다. `[...]` 안의 `for`에는 이름을 하나만 쓸 수 있습니다.',
+('기본 사용','let xs = [3, 1, 2]\nshow [x * 2 for x in xs if x > 1]\nshow "많음" if len(xs) > 2 else "적음"','run'),
+('맵도 만들 수 있습니다.','show {w: len(w) for w in ["감", "바나나"]}','run'))
+page('note','스스로 알리기: `note:`','프로그램이 예상한다고 적지 않은 일이 자료에서 일어나면, Ground가 묻지 않아도 알려줍니다.','따로 적을 것은 없습니다. 0보다 작을 수 없는 두 값을 뺐는데 음수가 나왔을 때와, `lines(read(...))`나 `lines(run([...]).out)`로 읽은 것이 비어 있을 때 알립니다. 프로그램은 멈추지 않고, 알림은 오류 출력(stderr)으로 나갑니다. 읽기가 비었다는 알림은 함수 밖에서만 나옵니다.',
+('물통보다 많은 물','let tank = {capacity: 900, level: 6400} as {capacity: number 0.., level: number 0..}\nshow "남은 자리: {tank.capacity - tank.level}"','run'),
+('음수여도 되면 종류를 적습니다. 그러면 알리지 않습니다.','let shop = {income: 500, cost: 700} as {income: number 0.., cost: number 0..}\nlet profit: number = shop.income - shop.cost\nshow "이익: {profit}"','run'),
+('안 되면 `where`로 적습니다. 그러면 멈춥니다.','let tank = {capacity: 900, level: 6400} as {capacity: number 0.., level: number 0..} where level <= capacity\nshow "남은 자리: {tank.capacity - tank.level}"','run'))
 page('comment','주석: `#`','`#` 뒤는 실행하지 않습니다.','코드만 봐서는 알 수 없는 이유를 적을 때 씁니다.',
 ('기본 사용','# 이 줄은 실행되지 않음\nshow "실행됨"  # 줄 끝에도 쓸 수 있음','run'))
 
@@ -162,7 +169,7 @@ for i, (slug, title, what, when, parts) in enumerate(P):
     nav += [f"[다음: {short[i + 1]} →]({names[i + 1]})"] if i + 1 < len(P) else []
     FILES["grammar/" + names[i]] = "\n".join(o + ["---", "", " | ".join(nav), ""])
 
-CORE = ("let-var", "text", "show", "if", "for", "fn", "as", "shape", "list", "map", "pick", "failure", "guess")  # enough for most short programs
+CORE = ("let-var", "text", "show", "if", "for", "fn", "as", "shape", "list", "map", "pick", "failure", "note", "guess")  # enough for most short programs
 
 
 def table(core):

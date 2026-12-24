@@ -95,7 +95,7 @@ let percent = args()[0] as number 0..100            # outside the limits the pro
 - `"..."` fills in `{expr}` (`"{}"` and `"{"` alone are plain text) and knows `\n \t \" \\ \{ \}`. `'...'` is raw: use it for regular expressions.
 - `+ - * / // %`, `+= -= *= /=`, `and or not`, `in`, `not in`. No `**`, no chained comparisons.
 - `if c then a else b` is the expression form. Put it in parentheses inside a larger expression.
-- Python's `a if c else b`, `[f(x) for x in xs if c]`, `{k: v for x in xs}`, `True False None` and `f"..."` are understood too.
+- Python's `a if c else b`, `[f(x) for x in xs if c]`, `{k: v for x in xs}`, `s.startswith(p)`, `s.endswith(p)`, `s.strip()`, `True False None` and `f"..."` are understood too.
 - `x -> x + 1` and `(a, b) -> a + b` are short functions. They hold one expression.
 - `require condition, "message"` stops with a message. In a function it states what the caller must give, and `ensures condition` states what the function gives back, as `result`.
 - `use "lib.gnd"` at the top brings in the functions and `let` values of a file next to this one.

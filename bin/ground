@@ -1,9 +1,22 @@
 #!/usr/bin/env -S python3 -S
 # Starts Ground from this folder without installing it. Ground needs none of the packages that `-S` leaves out.
-import os
 import sys
 
-sys.path[0] = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+here = __file__.rsplit("/", 2)
+try:  # `os` alone takes more than a tenth of the time of a small program, so it is loaded only when a link must be followed
+    from posix import readlink
+    for path in (__file__, "/".join(here[:2])):
+        try:
+            readlink(path)
+        except OSError:  # no link
+            continue
+        raise ImportError
+    if len(here) < 3 or "/." in __file__ or "//" in __file__:
+        raise ImportError
+except ImportError:
+    import os
+    here = [os.path.dirname(os.path.dirname(os.path.realpath(__file__)))]
+sys.path[0] = here[0] or "/"
 from groundlang.start import entry  # noqa: E402
 
 entry()

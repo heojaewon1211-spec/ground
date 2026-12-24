@@ -64,6 +64,19 @@ class Language(unittest.TestCase):
         self.fails("show {[1]: 2 for x in [1]}", "the key must be")
         self.fails("show {x for x in [1]}", "unique(list)", code=2)
 
+    def test_names_of_python_methods(self):
+        self.assertEqual(self.out('let s = " x ab "\nshow "{s.strip().startswith("x")} {s.endswith("b")} [{s.strip()}]"\nshow filter(["x a", "b"], l -> not l.startswith("x ")) |> len'), "true false [x ab]\n1\n")
+        self.fails('show "xax".strip("x")', "trim", code=2)
+
+    def test_starting_through_a_link(self):
+        if os.name == "nt":
+            self.skipTest("bin/ground is for Linux and Mac")
+        folder, file = os.path.join(self.tmp.name, "folder"), os.path.join(self.tmp.name, "file")
+        os.symlink(os.path.join(ROOT, "bin"), folder)
+        os.symlink(os.path.join(ROOT, "bin", "ground"), file)
+        for start in (os.path.join(folder, "ground"), file, os.path.join(ROOT, "tests", "..", "bin", "ground")):
+            self.assertEqual(subprocess.run([sys.executable, start, "-c", "show 1"], capture_output=True, text=True).stdout, "1\n")
+
     def test_same_name_outside_a_function(self):
         out = self.go("let n = 5\nlet rows = [1, 2]\nfn own(rows) effect\n  let n = len(rows)\n  return n\nend own\nfn outer() effect\n  return n\nend outer\nshow [own([7]), outer(), n, rows[1]]\n", verb=("run",))
         self.assertIn("1\n5\n5\n2", out.stdout + out.stderr)

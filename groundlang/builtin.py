@@ -1,12 +1,12 @@
 """Ground's built-in functions. PURE ones may be used anywhere; EFFECT ones only in `effect` functions."""
 import math
-import os
-import posixpath
 import sys
-import time
+from _operator import itemgetter
 
 from . import permit
 from .basic import Lazy, Problem
+
+os, posixpath = Lazy("os"), Lazy("posixpath")  # more than a quarter of the time that Python itself needs to start
 
 fnmatch, hashlib, json, re = map(Lazy, ("fnmatch", "hashlib", "json", "re"))
 PATTERNS = {}
@@ -174,9 +174,9 @@ pure("lf", 1, name="all")(lambda xs, f=lambda x: x: all(truth(f(x), "all") for x
 pure("t", name="escape")(lambda s: re.escape(s))
 pure("t", name="hash")(lambda s: hashlib.sha256(s.encode("utf-8", "surrogateescape")).hexdigest()[:16])
 pure("tt", name="glob_match")(lambda path, pattern: fnmatch.fnmatch(path, pattern))
-pure("t", name="basename")(posixpath.basename)
-pure("t", name="dirname")(posixpath.dirname)
-pure("tt", name="path_join")(posixpath.join)
+pure("t", name="basename")(lambda p: posixpath.basename(p))
+pure("t", name="dirname")(lambda p: posixpath.dirname(p))
+pure("tt", name="path_join")(lambda a, b: posixpath.join(a, b))
 pure("tt", name="relative")(lambda p, base: posixpath.relpath(p, base))
 pure("a", name="json_text")(lambda v: json.dumps(v, ensure_ascii=False))
 
@@ -626,10 +626,10 @@ def today():
     return datetime.date.today().isoformat()
 
 
-effect("", name="cwd")(os.getcwd)
+effect("", name="cwd")(lambda: os.getcwd())
 effect("", name="home")(lambda: os.path.expanduser("~"))
-effect("", name="now")(time.time)
-effect("t", name="absolute")(os.path.realpath)
+effect("", name="now")(lambda: __import__("time").time())
+effect("t", name="absolute")(lambda p: os.path.realpath(p))
 effect("", name="stdin")(lambda: sys.stdin.buffer.read().decode("utf-8", "replace"))
 
 
@@ -711,7 +711,12 @@ def say_doubts():
     if DOUBTS:
         sys.stdout.flush()
         for place, (source, words, fix) in DOUBTS.items():
-            print(f"{place}: note: {words}\n    {place.rsplit(':', 1)[1]} | {source}\n    fix: {fix}", file=sys.stderr)
+            path, line = place.rsplit(":", 1)
+            try:
+                near = os.path.relpath(path)
+            except ValueError:  # another drive on Windows
+                near = path
+            print(f"{path if near.startswith('..') else near}:{line}: note: {words}\n    {line} | {source}\n    fix: {fix}", file=sys.stderr)
         DOUBTS.clear()
 
 
@@ -1014,9 +1019,8 @@ def from_json(name, spec, a):
         s = read(a) if name == "read_json" else a
         try:
             v = scan(s, None)
-            keys = s.count(":")
-            # Every `:` belongs to a key, and none of the keys is missing: so no key was there twice.
-            if v and s.count('":') == keys == sum(map(len, v)) == len(v) * len(spec.item.fields) and all(f.base in ("text", "number", "bool") for f in spec.item.fields.values()):
+            # As many keys as there are `:` in the whole text: so no key was there twice, or it would be missing here.
+            if v and s.count(":") == sum(map(len, v)) == len(v) * len(spec.item.fields) and all(f.base in ("text", "number", "bool") for f in spec.item.fields.values()):
                 return fresh(v, spec)
         except Exception:
             pass
@@ -1033,7 +1037,7 @@ def fresh(v, spec):
             raise Unusual
         table = {}
         for name, part in item.fields.items():
-            cells = table[name] = [x[name] for x in v]
+            cells = table[name] = list(map(itemgetter(name), v))
             kinds = set(map(type, cells))
             if part.optional:
                 raise Unusual

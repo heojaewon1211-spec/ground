@@ -10,7 +10,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-G = sys.argv[1:] or [os.path.join(HERE, "..", "..", "bin", "ground")]
+G = sys.argv[1:] or [os.path.join(os.path.dirname(os.path.dirname(HERE)), "bin", "ground")]
 
 
 def data():

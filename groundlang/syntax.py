@@ -792,6 +792,8 @@ class Parser:
                 k, v, _ = self.next()
                 if k not in ("name", "kw"):
                     raise Problem("syntax", "expected a field name after `.`", line)
+                if self.at("("):  # Python's names for the same thing
+                    v = {"startswith": "starts", "endswith": "ends"}.get(v, "trim" if v == "strip" and self.t[self.p + 1][:2] == ("op", ")") else v)
                 e = ("field", line, e, v)
             else:
                 return e

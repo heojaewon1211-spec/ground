@@ -2,10 +2,14 @@
 
 ## 1.6
 
+- **시작이 1.2ms 빨라졌습니다(9.5 → 8.3ms).** `os`를 필요할 때만 부릅니다. JSON과 `group_by`도 조금 빨라져서, 비교 프로그램 17개가 모두 Python보다 4% 넘게 빠릅니다.
+- **Ground가 스스로 알립니다:** 0보다 작을 수 없는 두 값을 뺐는데 음수가 나오거나, 읽은 파일이나 명령 출력이 비어 있으면 오류 출력에 `note:`를 냅니다. 프로그램은 그대로 돌고, 더 적을 것은 없습니다([설명](grammar/35-note.md)). 확인할 것을 찾아 알려준다는 생각은 Rattle에서 가져왔습니다. 증명은 아닙니다.
+- **글자의 모양:** `lines(read("mails.txt")) as [text '\S+@\S+']`
+- **값 전체의 규칙:** `let shares = read_json("s.json") as {*: number 0..100} where sum(values(shares)) == 100`
 - **고친 버그:** 변수 이름이 `call`이나 `set`이면 실행 전에 멈추던 문제. 1.5.0에 있습니다.
 - **고친 버그:** 한 컴퓨터에 Ground가 두 벌 있으면 서로의 번역 저장본을 지워서 매번 다시 번역하던 문제.
 - **`ground python 파일.gnd`:** 실제로 실행되는 Python 코드를 보여줍니다. `ground python 파일.gnd 결과.py`는 Ground 없이 Python 3.9 이상만으로 도는 파일을 만듭니다. 권한은 그대로 묻습니다.
-- **Python 표기도 알아듣습니다:** `[f(x) for x in xs if c]`, `a if c else b`, `True` `False` `None`, `f"..."`
+- **Python 표기도 알아듣습니다:** `[f(x) for x in xs if c]`, `{k: v for x in xs}`, `s.startswith(p)`, `s.strip()`, `a if c else b`, `True` `False` `None`, `f"..."`
 - **빨라졌습니다.** 비교 프로그램 17개 모두 Python보다 빠릅니다([표](README.md#속도)). `??`가 기본값을 쓸 때 오류 설명을 만들지 않습니다.
 - `ground guide`는 이제 짧은 문법서(1.7KB)입니다. 전체는 `ground guide all`입니다.
 - `where`를 `by x`나 `]` 뒤에도 쓸 수 있습니다.
