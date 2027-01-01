@@ -1,3 +1,4 @@
+import contextlib
 import io
 import json
 import os
@@ -773,6 +774,80 @@ show max_by(["ann", "bob", "ann"], a -> count(["ann", "bob", "ann"], b -> a == b
     def test_grammar_pages_are_up_to_date(self):
         r = subprocess.run([sys.executable, os.path.join(ROOT, "tests", "build_docs.py"), "--check"], capture_output=True, text=True, encoding="utf-8")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+
+class Blood(unittest.TestCase):
+    """The translation to machine code, see native.py. tests/blood.py compares many more programs."""
+    CODE = """fn work(n: int, xs: [int]) -> [number]
+  example work(1, [1]) is [1]
+  let out = []
+  for i, x in xs
+    var t = 0
+    while t * t < x + i * n upto 1000
+      t += 1
+    end while
+    if t % 2 == 1 or len(out) == 0
+      push(out, t)
+    end if
+  end for
+  return out + filter(xs, x -> x // -3 < -2)
+end work
+fn big(n: int)
+  example big(1) is 3
+  var out = 1
+  for i in range(n)
+    out *= 3
+  end for
+  return out
+end big
+show work(7, [1, 20, 300, -4])
+show big(30) + big(60)
+let row = [4, 5]
+for i in range(3)
+  row[i] = i
+end for
+"""
+
+    def both(self, tool, room):
+        from groundlang import cli, compiler, native
+        out = []
+        for make in (compiler.Compiler, native.Native):
+            c, said = make(cli.prepare("x", self.CODE)), io.StringIO()
+            parts = make is native.Native and c.parted(tool, room)
+            c.load()
+            if parts:
+                if os.path.basename(tool) != "none":
+                    self.assertEqual(parts.build(wait=True), 0)
+                parts.place(c.space)
+                self.assertEqual(parts.ready, os.path.basename(tool) != "none")
+                self.assertGreaterEqual(len(parts.pieces), 3)
+            with contextlib.redirect_stdout(said):
+                try:
+                    c.run()
+                except Exception as e:
+                    said.write(c.explain(e).message)
+            out.append(said.getvalue())
+        self.assertEqual(out[0], out[1])
+        self.assertIn(str(3 ** 30 + 3 ** 60), out[0])
+        self.assertIn("index 2 is outside", out[0])
+
+    def test_without_it(self):
+        with tempfile.TemporaryDirectory() as room:
+            self.both("/none", room)
+
+    def test_with_it(self):
+        from groundlang.start import machinery
+        tool = machinery()[0]
+        if not tool:
+            self.skipTest("no Blood here")
+        with tempfile.TemporaryDirectory() as room:
+            self.both(tool, room)
+
+    def test_what_cannot_be_translated(self):
+        from groundlang import cli, native
+        for code in ('show "a" + "b"', "show {a: 1}.a", "show sum([0.1, 0.2])", "let x = [1]\nshow map(x, y -> y / 2.0 // 1)"):
+            with self.assertRaises(native.No, msg=code):
+                native.Program(0, cli.prepare("x", code)).whole(cli.prepare("x", code).body)
 
 
 if __name__ == "__main__":

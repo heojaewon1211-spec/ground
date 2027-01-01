@@ -1,5 +1,11 @@
 # 버전마다 달라진 점
 
+## 1.8
+
+- **Blood로 계산합니다.** [Blood](https://github.com/anomalyco/blood)가 있으면 수와 목록을 계산하는 부분을 저절로 기계어로 바꿉니다. 계산이 많은 프로그램은 2~9배 빨라지고, 적을 것은 없습니다. 결과와 오류는 그대로이고, Blood가 없어도 지금처럼 돕니다([설명](grammar/40-blood.md)).
+- **`ground build 파일.gnd`:** Ground도 Python도 없이 도는 120KB짜리 프로그램을 만듭니다. 시작이 1ms입니다. 수와 목록만 쓰는 프로그램에 됩니다.
+- 오류의 `values here`가 목록 계산 안에서 난 오류에도 함수의 변수를 보여줍니다.
+
 ## 1.7
 
 [Blood](https://github.com/anomalyco/blood)를 분석하고 좋은 점을 가져왔습니다. 비교한 결과는 [study](study)에 있습니다.

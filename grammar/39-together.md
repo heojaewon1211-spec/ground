@@ -23,4 +23,4 @@ a.gnd: 1 example(s) passed, 0 failed
 
 ---
 
-[← 이전: 파일과 명령을 쓰는 함수의 예제](38-world.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 주석 →](40-comment.md)
+[← 이전: 파일과 명령을 쓰는 함수의 예제](38-world.md) | [목차](../README.md#문법-하나씩-보기) | [다음: 기계어로 계산하기 →](40-blood.md)
