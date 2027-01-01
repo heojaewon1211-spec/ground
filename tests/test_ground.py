@@ -256,6 +256,68 @@ show "3 lb" as number '(.+) kg' ?? "other"
         self.fails("show {} as {*: number '(.)(.)'}", "2 groups", code=2)
         self.fails("show \"a\" as {n: text, m: text} '(.+)'", "1 groups for 2 parts", code=2)
 
+    def test_examples_of_effect_functions(self):
+        ok = """fn size_of(path) effect
+  example size_of("a.txt") is 50 with {"a.txt": "50\\n"}
+  example size_of("b.txt") is 25
+  return number(read(path)) ?? 25
+end size_of
+fn report(path) effect
+  example report("s.csv") shows "free: 2" with {"s.csv": "row,state\\n1,free\\n2,free\\n3,sold"}
+  example report("s.csv") fails with {"s.csv": "row,state\\n1,fre"}
+  show "free: {count(read_csv(path) as [{row: int, state: "free" | "sold"}], r -> r.state == "free")}"
+end report
+fn branch() effect
+  example branch() is "main" with {"$ git branch": "main\\n"}
+  example branch() fails with {"$ git branch": {code: 1, err: "no repository"}}
+  return trim(run(["git", "branch"]).out)
+end branch
+fn save(path, n) effect
+  example save("out/a.json", 3) is {n: 3}
+  write(path, json_text({n: n}))
+  return read_json(path)
+end save
+fn age(born: date) effect
+  example age("2026-04-01") is 30 with {today: "2026-05-01", "$WHO": "ann"}
+  require env("WHO") == "ann"
+  return days_between(born, today())
+end age
+fn page(url) effect
+  example page("https://example.com") is {a: 1} with {"https://example.com": {a: 1}}
+  return json_parse(fetch(url))
+end page
+fn leave() effect
+  example leave() fails
+  exit(0)
+end leave
+"""
+        for extra in ("", 'let g = guess 1 because "x"\nshow g\n'):  # both ways to run a program
+            r = self.go(ok + extra, verb="test")
+            self.assertIn("10 example(s) passed, 0 failed", r.stdout + r.stderr)
+        for body, says in (("write(\"/tmp/ground-no\", \"x\")", "may only touch its own folder"), ("show read(\"/etc/hostname\")", "may only touch its own folder"), ("show today()", "does not say what `today()` is"),
+                           ("show run([\"ls\"])", "does not say what `ls` prints"), ("show fetch(\"https://a.org\")", "does not say what is at `https://a.org`"), ("show 2", 'it showed "2", expected "1"')):
+            r = self.go(verb="test", src=f"fn f() effect\n  example f() shows \"1\"\n  {body}\nend f")
+            self.assertIn(says, r.stdout + r.stderr)
+            self.assertEqual(r.returncode, 1)
+        self.assertFalse(os.path.exists("/tmp/ground-no"))
+        r = self.go('fn f() effect\n  example f() is 1 with {"../a": "x"}\n  return 1\nend f', verb="test")
+        self.assertIn("not a file inside the folder", r.stdout + r.stderr)
+        self.fails('fn f(x)\n  example f(1) is 1 with {"a": "x"}\n  return x\nend f\nshow f(1)', "`f` is pure", code=2)
+
+    def test_failing_inputs_are_made_small(self):
+        r = self.go("""fn window(a: int 0..100000, b: int 0..100000) -> int
+  ensures result >= 0
+  example window(700, 900) is 200
+  return if a > 5000 then a - b else abs(a - b)
+end window""", verb="test")
+        self.assertIn("`window(5001, 5002)`", r.stdout + r.stderr)
+
+    def test_together(self):
+        self.assertEqual(self.out('show together([3, 1, 2], x -> x * 2)\nshow together([], x -> x) == []\nshow together([1, 0], x -> 1 // x) ?? "no"'), "6\n2\n4\ntrue\nno\n")
+        self.assertEqual(self.out('let g = guess 2 because "x"\nshow sum(together([1, 2], x -> x * 1))\nshow g').split("\n")[0], "3")
+        self.fails("show together([1, 0], x -> 1 // x)", "division by zero")
+        self.fails("fn f(x)\n  example f(1) is 1\n  return together([x], y -> y)[0]\nend f", "`together` is an effect", code=2)
+
     def test_list_of_an_effect_function(self):
         self.assertEqual(self.out("""fn rows(xs) effect
   push(xs, 1)

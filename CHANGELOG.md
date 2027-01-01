@@ -1,5 +1,13 @@
 # 버전마다 달라진 점
 
+## 1.7
+
+[Blood](https://github.com/anomalyco/blood)를 분석하고 좋은 점을 가져왔습니다. 비교한 결과는 [study](study)에 있습니다.
+
+- **파일과 명령을 쓰는 함수에도 예제를 씁니다:** `example report("s.csv") shows "free: 2" with {"s.csv": "row,state\n1,free"}`. 가짜 파일, 명령, 날짜, 환경 변수, 웹 주소를 줄 수 있고, 예제는 진짜 파일을 건드리지 못합니다([설명](grammar/38-world.md)).
+- **`together(목록, x -> ...)`:** 명령이나 웹 주소 여러 개를 동시에 기다립니다([설명](grammar/39-together.md)).
+- **깨진 약속의 입력을 작게 줄입니다.** `window(5692, 75323)` 대신 `window(5001, 5002)`를 보여줘서 어디부터 틀리는지 보입니다.
+
 ## 1.6
 
 - **여러 코어를 저절로 씁니다(Linux).** 목록의 항목마다 순수한 함수를 부르는 일은 Ground가 나눠서 합니다. 결과와 오류는 그대로입니다([설명](grammar/37-share.md)). 미로 200개 풀기는 코어 4개에서 Python보다 2.8배 빠릅니다. Python도 `multiprocessing`을 직접 쓰면 나눌 수 있습니다. 병렬을 언어가 맡는다는 생각은 Rattle에서 가져왔습니다.

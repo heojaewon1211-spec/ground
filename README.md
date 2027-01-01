@@ -201,7 +201,9 @@ AI에게 작은 프로그램을 쓰게 한 뒤 망가진 자료를 넣어 봤습
 | 34 | [다른 언어의 말을 썼을 때](grammar/34-other-words.md) | `print`, `append`, `null`처럼 다른 언어에서 쓰는 말을 쓰면, Ground에서는 어떻게 적는지 알려줍니다 |
 | 35 | [Python처럼 써도 되는 것](grammar/35-as-python.md) | `[식 for x in 리스트 if 조건]`, `a if c else b`, `True`, `False`, `None`, `f"..."`, `s.startswith(p)`, `s.endswith(p)`, `s.strip()`, `int(x)`, `float(x)`, `str(x)`는 Python에서처럼 써도 됩니다 |
 | 37 | [저절로 나눠서 하기](grammar/37-share.md) | 목록의 항목마다 오래 걸리는 함수를 부르면, Ground가 컴퓨터의 여러 코어에 저절로 나눠 맡깁니다 |
-| 38 | [주석: `#`](grammar/38-comment.md) | `#` 뒤는 실행하지 않습니다 |
+| 38 | [파일과 명령을 쓰는 함수의 예제: `with`, `shows`](grammar/38-world.md) | `effect` 함수의 예제에 가짜 파일, 명령, 날짜를 줍니다 |
+| 39 | [동시에 기다리기: `together`](grammar/39-together.md) | 목록의 항목마다 함수를 부르되, 모두 동시에 합니다 |
+| 40 | [주석: `#`](grammar/40-comment.md) | `#` 뒤는 실행하지 않습니다 |
 
 ### 같은 뜻의 다른 표기
 

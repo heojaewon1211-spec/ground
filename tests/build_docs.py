@@ -79,7 +79,7 @@ page('ensures','함수의 약속: `ensures`','함수가 돌려주는 값이 항�
 ('약속을 지키는 함수.','fn pay(price: number 0..50, percent: number 0..90) -> number\n  ensures result >= 0 and result <= price\n  example pay(50, 10) is 45\n  return price - price * percent / 100\nend pay','test'),
 ('예제는 통과하지만 약속을 어기는 함수를 찾아냅니다.','fn without_blank(xs: [text]) -> [text]\n  ensures "" not in result\n  example without_blank(["a", ""]) is ["a"]\n  return if len(xs) > 1 then filter(xs, x -> x != "") else xs\nend without_blank','test'),
 ('실행 중에도 확인합니다.','fn half(n: number) -> number\n  ensures result < n\n  example half(10) is 5\n  return n / 2\nend half\n\nshow half(-4)','run'))
-page('effect','부작용 표시: `effect`','파일, 명령, 출력을 다루는 함수에는 `effect`를 붙입니다.','함수 첫 줄만 봐도 바깥을 건드리는지 알 수 있습니다. `effect` 함수에는 예제를 쓰지 않으므로, 계산은 따로 떼어 예제가 있는 함수로 만드는 것이 좋습니다.',
+page('effect','부작용 표시: `effect`','파일, 명령, 출력을 다루는 함수에는 `effect`를 붙입니다.','함수 첫 줄만 봐도 바깥을 건드리는지 알 수 있습니다. `effect` 함수의 예제는 [가짜 자료로](38-world.md) 돌립니다.',
 ('기본 사용','fn greet(name) effect\n  show "안녕, {name}"\nend greet\n\ngreet("민수")','run'),
 ('표시 없이 출력하면 막습니다.','fn greet(name)\n  example greet("a") is none\n  show name\nend greet','run'))
 page('lambda','짧은 함수: `->`','이름 없는 한 줄짜리 함수입니다.','`map`, `filter`, `sort` 같은 함수에 넘길 때 씁니다.',
@@ -151,6 +151,13 @@ page('note','스스로 알리기: `note:`','프로그램이 예상한다고 적�
 page('share','저절로 나눠서 하기','목록의 항목마다 오래 걸리는 함수를 부르면, Ground가 컴퓨터의 여러 코어에 저절로 나눠 맡깁니다.','따로 적을 것은 없습니다. `map`, `filter`, `sum`, `count`, `max_by`, `min_by`, `group_by`, `count_by`, `[... for x in xs]`, `{k: v for x in xs}`에서 부르는 함수가 순수하고(`effect` 없음, 바깥의 것을 바꾸지 않음) 안에 반복이나 재귀가 있을 때입니다. 결과, 순서, 오류는 나누지 않았을 때와 똑같습니다. 30ms 넘게 남은 일만 나누므로 작은 일은 그냥 합니다. `GROUND_CORES=1`로 끄고, `GROUND_CORES=2`처럼 개수를 정할 수 있습니다. Linux에서만 나누고, Windows와 macOS에서는 차례로 합니다.',
 ('기본 사용. 200개의 답을 여러 코어가 나눠서 구합니다.','fn steps(start: int)\n  example steps(6) is 8\n  var n = start\n  var count = 0\n  while n != 1 upto 1000\n    n = if n % 2 == 0 then n // 2 else 3 * n + 1\n    count += 1\n  end while\n  return count\nend steps\n\nshow max([steps(n) for n in range(1, 200)])','run'),
 ('`effect`가 있는 함수는 나누지 않습니다. 순서가 중요하기 때문입니다.','fn hello(name) effect\n  show name\n  return len(name)\nend hello\n\nshow sum(map(["감", "사과"], n -> hello(n)))','run'))
+page('world','파일과 명령을 쓰는 함수의 예제: `with`, `shows`','`effect` 함수의 예제에 가짜 파일, 명령, 날짜를 줍니다.','진짜 파일이나 인터넷 없이 `ground test`로 확인할 때 씁니다. 예제는 새로 만든 빈 폴더에서 돌고, 그 밖의 파일은 읽지도 쓰지도 못합니다. 적지 않은 명령이나 날짜를 쓰면 멈추고 무엇을 적을지 알려줍니다.',
+('파일을 주고, 화면에 나온 것을 확인합니다. 결과를 볼 때는 `is`, 출력을 볼 때는 `shows`, 실패해야 하면 `fails`입니다.','fn report(path) effect\n  example report("seats.csv") shows "free: 2" with {"seats.csv": "row,state\\n1,free\\n2,free\\n3,sold"}\n  example report("seats.csv") fails with {"seats.csv": "row,state\\n1,fre"}\n  let rows = read_csv(path) as [{row: int, state: "free" | "sold"}]\n  show "free: {count(rows, r -> r.state == "free")}"\nend report','test'),
+('`$ `로 시작하면 명령의 출력입니다. 실패하는 명령은 `{code: 1, err: "까닭"}`입니다.','fn branch() effect\n  example branch() is "main" with {"$ git branch": "main\\n"}\n  example branch() fails with {"$ git branch": {code: 1, err: "저장소가 아님"}}\n  return trim(run(["git", "branch"]).out)\nend branch','test'),
+('날짜는 `today`, 시계는 `now`, 입력은 `stdin`, 인자는 `args`, 환경 변수는 `"$이름"`, 웹 주소는 주소 그대로 적습니다.','fn days_old(born: date) effect\n  example days_old("2026-04-01") is 30 with {today: "2026-05-01"}\n  return days_between(born, today())\nend days_old','test'),
+('빠뜨리면 알려줍니다.','fn greet() effect\n  example greet() shows "안녕"\n  show "안녕 {today()}"\nend greet','test'))
+page('together','동시에 기다리기: `together`','목록의 항목마다 함수를 부르되, 모두 동시에 합니다. 결과는 목록의 순서대로입니다.','웹 주소나 명령 여러 개를 기다릴 때 씁니다. 0.3초 걸리는 명령 여섯 개가 1.8초가 아니라 0.3초쯤에 끝납니다. 하나가 실패하면 전체가 실패하고, 이미 시작한 것은 끝날 때까지 기다립니다. 한 번에 16개까지입니다. 계산만 하는 일은 [저절로 나눠지므로](37-share.md) 필요 없습니다.',
+('기본 사용','fn sizes(paths) effect\n  example sizes(["a.txt", "b.txt"]) is [1, 3] with {"a.txt": "x", "b.txt": "xyz"}\n  return together(paths, p -> len(read(p)))\nend sizes','test'))
 page('comment','주석: `#`','`#` 뒤는 실행하지 않습니다.','코드만 봐서는 알 수 없는 이유를 적을 때 씁니다.',
 ('기본 사용','# 이 줄은 실행되지 않음\nshow "실행됨"  # 줄 끝에도 쓸 수 있음','run'))
 
